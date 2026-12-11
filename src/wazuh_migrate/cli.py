@@ -2,11 +2,13 @@
 
 from collections import Counter
 from pathlib import Path
+from typing import Optional
 
 import typer
 
 from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
 from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
+from wazuh_migrate.flatten import build_index, flatten_all, flatten_summary, format_flattened
 from wazuh_migrate.parser import parse_path
 from wazuh_migrate.scope import scope_lines
 
@@ -48,6 +50,42 @@ def inspect(
     for error in result.errors:
         typer.echo(issue_line("ERROR", error), err=True)
     if result.errors:
+        raise typer.Exit(1)
+
+
+@app.command()
+def flatten(
+    path: Path = typer.Argument(
+        ..., exists=True, readable=True, help="Custom rules file (or folder) to flatten."
+    ),
+    ruleset: Path = typer.Option(
+        ..., "--ruleset", exists=True, file_okay=False, readable=True,
+        help="Wazuh 4.x rules folder with the parent rules, e.g. a copy of /var/ossec/ruleset/rules.",
+    ),
+    rule_id: Optional[int] = typer.Option(None, "--rule-id", help="Show only this rule."),
+    summary: bool = typer.Option(False, "--summary", help="Print only totals."),
+) -> None:
+    """Show each rule with its if_sid parent chain merged in. Exits 1 on errors."""
+    base = parse_path(ruleset)
+    same = path.resolve() == ruleset.resolve()
+    custom = base if same else parse_path(path)
+    index, replaced = build_index(base.rules, [] if same else custom.rules)
+    rules = [r for r in custom.rules if rule_id is None or r.id == rule_id]
+    results = flatten_all(rules, index)
+    lines = flatten_summary(results) if summary else [l for f in results for l in format_flattened(f)]
+    for line in lines:
+        typer.echo(line)
+    for text in replaced:
+        typer.echo(f"WARNING {text}", err=True)
+    parsed = [base] if same else [base, custom]
+    for warning in [w for p in parsed for w in p.warnings]:
+        typer.echo(issue_line("WARNING", warning), err=True)
+    for error in [e for p in parsed for e in p.errors]:
+        typer.echo(issue_line("ERROR", error), err=True)
+    if rule_id is not None and not rules:
+        typer.echo(f"Error: rule {rule_id} not found in {path}", err=True)
+        raise typer.Exit(1)
+    if custom.errors or any(f.errors for f in results):
         raise typer.Exit(1)
 
 

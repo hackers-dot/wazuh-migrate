@@ -86,3 +86,29 @@ def test_inspect_scope(tmp_path):
     assert result.exit_code == 0
     assert "max if_sid chain depth: 1" in result.output
     assert "level=" not in result.output
+
+
+def test_flatten_command(tmp_path):
+    ruleset = tmp_path / "ruleset"
+    ruleset.mkdir()
+    _write(ruleset, "base.xml", '<group name="g"><rule id="1" level="0"><decoded_as>app</decoded_as></rule>'
+                                '<rule id="2" level="3"><if_sid>1</if_sid><match>bad</match></rule></group>')
+    local = tmp_path / "local.xml"
+    _write(tmp_path, "local.xml", '<group name="l"><rule id="100" level="5"><if_sid>2</if_sid>'
+                                          '<srcip>1.1.1.1</srcip></rule>'
+                                          '<rule id="101" level="5"><if_sid>77</if_sid></rule></group>')
+    result = runner.invoke(app, ["flatten", str(local), "--ruleset", str(ruleset), "--rule-id", "100"])
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "rule 100  path 1 (1 > 2 > 100):",
+        "  [1] decoded_as = app",
+        "  [2] match = bad   (osmatch)",
+        "  [100] srcip = 1.1.1.1",
+    ]
+    result = runner.invoke(app, ["flatten", str(local), "--ruleset", str(ruleset)])
+    assert result.exit_code == 1  # rule 101 has a missing parent
+    assert "ERROR rule 101: parent 77 not found" in result.output
+    result = runner.invoke(app, ["flatten", str(local), "--ruleset", str(ruleset), "--rule-id", "5"])
+    assert result.exit_code == 1 and "rule 5 not found" in result.output
+    result = runner.invoke(app, ["flatten", str(ruleset), "--ruleset", str(ruleset), "--summary"])
+    assert result.exit_code == 0 and "rules flattened: 2" in result.output
