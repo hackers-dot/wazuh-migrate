@@ -47,4 +47,34 @@
     <description>Any jump host SSH failure (summary rule).</description>
   </rule>
 
+  <!-- 100106: only decoded Windows fields with WCS candidates, no parent: fully convertible. -->
+  <rule id="100106" level="12">
+    <field name="win.eventdata.image">certutil.exe$</field>
+    <field name="win.eventdata.commandLine">-urlcache</field>
+    <description>certutil used to download a file.</description>
+  </rule>
+
+  <!-- 100107: child of 100106 with a negated field and a MITRE id: filter, exists check, review. -->
+  <rule id="100107" level="13">
+    <if_sid>100106</if_sid>
+    <field name="win.eventdata.parentImage" negate="yes">explorer.exe$</field>
+    <description>certutil download not started from Explorer.</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- 100108: two parents (two paths) and an event id written as plain digits. -->
+  <rule id="100108" level="9">
+    <if_sid>100106, 100107</if_sid>
+    <field name="win.system.eventID">^1$</field>
+    <description>certutil download seen in a process creation event.</description>
+  </rule>
+
+  <!-- 100109: a 4.x field with no WCS candidate in the field map: not converted. -->
+  <rule id="100109" level="5">
+    <field name="win.eventdata.hashes">SHA256=</field>
+    <description>Process with a SHA256 hash.</description>
+  </rule>
+
 </group>

@@ -37,8 +37,8 @@ def test_split_list_drops_empty_items():
     assert split_list(None) == []
 
 
-def test_all_six_rules_parsed(rules):
-    assert sorted(rules) == [100100, 100101, 100102, 100103, 100104, 100105]
+def test_all_example_rules_parsed(rules):
+    assert sorted(rules) == list(range(100100, 100110))
     assert all(r.source_file.endswith("example_rules.xml") for r in rules.values())
 
 

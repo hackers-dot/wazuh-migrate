@@ -1,0 +1,181 @@
+[
+  {
+    "rule_id": 100100,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
+    ],
+    "todo": [
+      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
+    ],
+    "notes": [
+      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 5716",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100101,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "[100101] <match> 'nc -e /bin/sh': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
+    ],
+    "todo": [
+      "mitre: fill tactic ids and every name (4.x only has technique ids: T1059.004)"
+    ],
+    "notes": [
+      "mitre: the rules page uses tactic/technique/subtechnique objects with id and name arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed the rules page",
+      "4.x groups not converted: example, ssh, reverse_shell, attack",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100102,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "if_group parent not supported yet: rule 100102 needs group 'sysmon_event1' (1 rules in that group)"
+    ],
+    "todo": [],
+    "notes": [
+      "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100103,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)",
+      "[100103] <match> 'user backup': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
+    ],
+    "todo": [
+      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
+    ],
+    "notes": [
+      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100104,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "frequency/timeframe: event correlation not supported yet",
+      "<if_matched_sid>: correlation with earlier events not supported yet",
+      "<same_source_ip>: correlation field not supported yet",
+      "path 1: no condition left to put in a selection"
+    ],
+    "todo": [],
+    "notes": [
+      "4.x groups not converted: example, ssh",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100105,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)",
+      "[100103] <match> 'user backup': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
+    ],
+    "todo": [
+      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
+    ],
+    "notes": [
+      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100, 100103",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100106,
+    "source_file": "example_rules.xml",
+    "status": "converted",
+    "yaml": "rule_100106.yml",
+    "reasons": [],
+    "todo": [],
+    "notes": [
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100107,
+    "source_file": "example_rules.xml",
+    "status": "needs_review",
+    "yaml": "rule_100107.yml",
+    "reasons": [],
+    "todo": [
+      "mitre: fill tactic ids and every name (4.x only has technique ids: T1105)"
+    ],
+    "notes": [
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
+      "field win.eventdata.parentImage -> process.parent.executable: candidate mapping (WCS field for the absolute path of the parent process executable.); verify with Log test (notes section 4)",
+      "mitre: the rules page uses tactic/technique/subtechnique objects with id and name arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed the rules page",
+      "4.x groups not converted: example, ssh",
+      "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100106",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100108,
+    "source_file": "example_rules.xml",
+    "status": "converted",
+    "yaml": "rule_100108.yml",
+    "reasons": [],
+    "todo": [],
+    "notes": [
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
+      "field win.system.eventID -> event.code: candidate mapping (The docs say a Windows event ID is stored in event.code.); verify with Log test (notes section 4)",
+      "field win.eventdata.parentImage -> process.parent.executable: candidate mapping (WCS field for the absolute path of the parent process executable.); verify with Log test (notes section 4)",
+      "4.x groups not converted: example, ssh",
+      "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100106, 100107",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  },
+  {
+    "rule_id": 100109,
+    "source_file": "example_rules.xml",
+    "status": "not_converted",
+    "yaml": null,
+    "reasons": [
+      "[100109] <field win.eventdata.hashes>: no WCS field for 4.x field 'win.eventdata.hashes' (not in data/field_map.yaml)"
+    ],
+    "todo": [],
+    "notes": [
+      "4.x groups not converted: example, ssh",
+      "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
+      "WCS field names not checked against fields.csv (no --wcs-fields)"
+    ]
+  }
+]

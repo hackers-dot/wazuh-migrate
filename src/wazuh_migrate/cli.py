@@ -6,6 +6,9 @@ from typing import Optional
 
 import typer
 
+from wazuh_migrate.convert import (
+    CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, write_output,
+)
 from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
 from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
 from wazuh_migrate.flatten import build_index, flatten_all, flatten_summary, format_flattened
@@ -16,15 +19,43 @@ from wazuh_migrate.scope import DEFAULT_REGEX_TYPE, scope_lines
 app = typer.Typer(help="Convert Wazuh 4.x XML rules to Wazuh 5.x Sigma-format rules.")
 
 
+RULESET_HELP = "Wazuh 4.x rules folder with the parent rules, e.g. a copy of /var/ossec/ruleset/rules."
+
+
 @app.command()
 def convert(
     input_file: Path = typer.Argument(
-        ..., exists=True, dir_okay=False, readable=True, help="Wazuh 4.x XML rules file."
+        ..., exists=True, readable=True, help="Wazuh 4.x custom rules file (or folder) to convert."
     ),
-    out: Path = typer.Option(Path("out"), "--out", help="Folder to write converted rules to."),
+    ruleset: Path = typer.Option(
+        ..., "--ruleset", exists=True, file_okay=False, readable=True, help=RULESET_HELP),
+    out: Path = typer.Option(Path("out"), "--out", file_okay=False, help="Folder for the YAML files and report.json."),
+    wcs_fields: Optional[Path] = typer.Option(
+        None, "--wcs-fields", exists=True, dir_okay=False, readable=True,
+        help="Your copy of WCS fields.csv; every output field is checked against it."),
+    level_map: Optional[Path] = typer.Option(
+        None, "--level-map", exists=True, dir_okay=False, readable=True,
+        help="YAML file mapping 4.x levels 0-16 to Wazuh 5 levels (default: data/level_map.yaml)."),
+    product: Optional[str] = typer.Option(
+        None, "--product", help="metadata.title of your Wazuh 5 integration (logsource.product)."),
 ) -> None:
-    """Convert a Wazuh 4.x rules file (not implemented yet)."""
-    typer.echo("Not implemented yet")
+    """Convert the rules in INPUT_FILE to Wazuh 5 YAML. The ruleset is only used for parents."""
+    custom, index = _load_with_ruleset(input_file, ruleset)
+    try:
+        ctx = Context(load_field_map(), load_level_map(level_map), product,
+                      load_wcs_fields(wcs_fields) if wcs_fields else None)
+    except ValueError as err:
+        typer.echo(f"Error: {err}", err=True)
+        raise typer.Exit(1)
+    results = [convert_rule(f, ctx) for f in flatten_all(custom.rules, index)]
+    write_output(results, out)
+    for r in results:
+        typer.echo(f"{r.rule.id}  {r.status}")
+    counts = Counter(r.status for r in results)
+    typer.echo(", ".join(f"{counts[s]} {s}" for s in (CONVERTED, NEEDS_REVIEW, NOT_CONVERTED))
+               + f"; report: {out / 'report.json'}")
+    if custom.errors:
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -64,22 +95,33 @@ def flatten(
         ..., exists=True, readable=True, help="Custom rules file (or folder) to flatten."
     ),
     ruleset: Path = typer.Option(
-        ..., "--ruleset", exists=True, file_okay=False, readable=True,
-        help="Wazuh 4.x rules folder with the parent rules, e.g. a copy of /var/ossec/ruleset/rules.",
-    ),
+        ..., "--ruleset", exists=True, file_okay=False, readable=True, help=RULESET_HELP),
     rule_id: Optional[int] = typer.Option(None, "--rule-id", help="Show only this rule."),
     summary: bool = typer.Option(False, "--summary", help="Print only totals."),
 ) -> None:
     """Show each rule with its if_sid parent chain merged in. Exits 1 on errors."""
-    base = parse_path(ruleset)
-    same = path.resolve() == ruleset.resolve()
-    custom = base if same else parse_path(path)
-    index, replaced = build_index(base.rules, [] if same else custom.rules)
+    custom, index = _load_with_ruleset(path, ruleset)
     rules = [r for r in custom.rules if rule_id is None or r.id == rule_id]
     results = flatten_all(rules, index)
     lines = flatten_summary(results) if summary else [l for f in results for l in format_flattened(f)]
     for line in lines:
         typer.echo(line)
+    if rule_id is not None and not rules:
+        typer.echo(f"Error: rule {rule_id} not found in {path}", err=True)
+        raise typer.Exit(1)
+    if custom.errors or any(f.errors for f in results):
+        raise typer.Exit(1)
+
+
+def _load_with_ruleset(path: Path, ruleset: Path) -> tuple[ParseResult, dict[int, Rule]]:
+    """Parse the custom rules and the ruleset, build the id index, print warnings and errors.
+
+    If path is the ruleset folder itself, it is parsed only once.
+    """
+    base = parse_path(ruleset)
+    same = path.resolve() == ruleset.resolve()
+    custom = base if same else parse_path(path)
+    index, replaced = build_index(base.rules, [] if same else custom.rules)
     for text in replaced:
         typer.echo(f"WARNING {text}", err=True)
     parsed = [base] if same else [base, custom]
@@ -87,11 +129,7 @@ def flatten(
         typer.echo(issue_line("WARNING", warning), err=True)
     for error in [e for p in parsed for e in p.errors]:
         typer.echo(issue_line("ERROR", error), err=True)
-    if rule_id is not None and not rules:
-        typer.echo(f"Error: rule {rule_id} not found in {path}", err=True)
-        raise typer.Exit(1)
-    if custom.errors or any(f.errors for f in results):
-        raise typer.Exit(1)
+    return custom, index
 
 
 @app.command("check-fields")

@@ -1,0 +1,42 @@
+# Wazuh 4.x rule level (0-16) -> Wazuh 5 rule level.
+#
+# This is OUR PROPOSAL, not an official mapping: no Wazuh page maps 4.x levels to the five
+# Wazuh 5 names (docs/wazuh5-format-notes.md section 1). Override it with --level-map PATH.
+#
+# Wazuh 5 allows only: informational, low, medium, high, critical (rules page, "level").
+# 4.x levels go from 0 to 16 ("from the lowest (0) to the maximum (16)"), with the meaning of
+# each level on the 4.x "Rules classification" page:
+# https://documentation.wazuh.com/current/user-manual/ruleset/rules/rules-classification.html
+#
+# Reasoning, using the words of that page:
+#   0       "Ignored ... No action taken": grouping rules. null = not converted; flattening has
+#           already folded their conditions into the child rules.
+#   1-3     informational: low relevance information, "System low priority notification",
+#           "Successful/Authorized events": no security relevance.
+#   4-6     low: "System low priority error", "User generated error", "Low relevance attack":
+#           "By themselves, these have no security relevance".
+#   7-9     medium: "Bad word" matching, "First time seen", "Error from invalid source":
+#           "may have some security relevance".
+#   10-12   high: "Multiple user generated errors", "Integrity checking warning", "High importance
+#           event": "may indicate an attack" / "may indicate a successful attack".
+#   13-16   critical: "Unusual error (high importance)" matches "a common attack pattern",
+#           "High importance security event" ("indicates an attack"), "Severe attack"
+#           ("Immediate attention is necessary"), "Maximum severity".
+
+0: null
+1: informational
+2: informational
+3: informational
+4: low
+5: low
+6: low
+7: medium
+8: medium
+9: medium
+10: high
+11: high
+12: high
+13: critical
+14: critical
+15: critical
+16: critical

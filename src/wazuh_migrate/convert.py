@@ -1,0 +1,326 @@
+"""Convert Wazuh 4.x rules into Wazuh 5 Sigma-format rules (dicts ready to dump as YAML).
+
+Facts used here come from docs/wazuh5-format-notes.md: rule format (section 1), detection syntax
+(section 2), logsource (section 3), WCS fields via data/field_map.yaml (section 4), free text
+(section 5), no if_sid (section 6), and the verified 4.x pattern behaviour (section 8).
+
+Each rule gets a status:
+  converted      everything maps with verified or documented facts
+  needs_review   YAML is written, but every item in `todo` needs a human
+  not_converted  at least one item in `reasons`; no YAML
+`notes` are for information only and never change the status.
+"""
+
+import json
+import re
+import uuid
+from dataclasses import dataclass, field
+from importlib.resources import files
+from pathlib import Path
+
+import yaml
+
+from wazuh_migrate.fieldmap import FieldMapping
+from wazuh_migrate.flatten import Flattened, Step
+from wazuh_migrate.models import BLOCKING, Rule
+from wazuh_migrate.patterns import BLOCKING as PATTERN_BLOCKING, Translation, escape_pcre, translate_condition
+
+CONVERTED, NEEDS_REVIEW, NOT_CONVERTED = "converted", "needs_review", "not_converted"
+WAZUH5_LEVELS = ("informational", "low", "medium", "high", "critical")  # rules page, "level"
+NAMESPACE = uuid.UUID("6f1d3c2e-5b0a-4c47-9a63-2d7e8f0b1a54")  # fixed: ids never change between runs
+
+LEVEL0 = "level 0 grouping rule; its conditions are already folded into child rules by flattening"
+FREE_TEXT = ("free-text <{}> on the raw log: Wazuh 5 does not index event.original, so it cannot "
+             "be searched (notes section 5)")
+DECODER_TAGS = {"decoded_as", "program_name", "category"}
+IP = re.compile(r"[0-9A-Fa-f:.]+(/[0-9]{1,3})?")
+COMPLIANCE = re.compile(r"(gdpr|pci_dss|cmmc|nist_800_53|nist_800_171|hipaa|iso_27001|nis2|tsc|"
+                        r"fedramp|gpg13|cis\w*?)_")
+MODIFIER_TO_RE = {"contains": "{}", "startswith": "^{}", "endswith": "{}$", "exact": "^{}$"}
+ID_NOTE = ("id: the rules page says id is required (Wazuh replaces it); the API create schema has "
+           "no id (notes section 1, discrepancies). Followed the rules page")
+MITRE_NOTE = ("mitre: the rules page uses tactic/technique/subtechnique objects with id and name "
+              "arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed "
+              "the rules page")
+
+
+@dataclass
+class Context:
+    """Settings shared by every rule of one conversion run."""
+
+    field_map: dict[str, FieldMapping]
+    level_map: dict[int, str | None]
+    product: str | None = None  # metadata.title of the user's Wazuh 5 integration
+    wcs_fields: set[str] | None = None
+
+
+@dataclass
+class Result:
+    """The outcome for one rule."""
+
+    rule: Rule
+    status: str = CONVERTED
+    reasons: list[str] = field(default_factory=list)  # blocking: no YAML
+    todo: list[str] = field(default_factory=list)  # a human must act: needs_review
+    notes: list[str] = field(default_factory=list)  # information only
+    sigma: dict | None = None
+
+    def report_entry(self, yaml_file: str | None) -> dict:
+        """The rule's entry in report.json."""
+        return {"rule_id": self.rule.id, "source_file": Path(self.rule.source_file).name,
+                "status": self.status, "yaml": yaml_file, "reasons": self.reasons,
+                "todo": self.todo, "notes": self.notes}
+
+
+def load_level_map(path: str | Path | None = None) -> dict[int, str | None]:
+    """Load the 4.x -> Wazuh 5 level map (the bundled one by default). Raises ValueError if bad."""
+    text = Path(path).read_text(encoding="utf-8") if path else (
+        files("wazuh_migrate") / "data" / "level_map.yaml").read_text(encoding="utf-8")
+    data = yaml.safe_load(text) or {}
+    if not isinstance(data, dict) or set(data) != set(range(17)):
+        raise ValueError("level map must have exactly the keys 0 to 16")
+    bad = {k: v for k, v in data.items() if v is not None and v not in WAZUH5_LEVELS}
+    if bad:
+        raise ValueError(f"level map: values must be one of {WAZUH5_LEVELS} or null, got {bad}")
+    return data
+
+
+def rule_uuid(source_file: str, rule_id: int) -> str:
+    """Deterministic UUID from the source file name (not its folder) and the rule id."""
+    return str(uuid.uuid5(NAMESPACE, f"{Path(source_file).name}:{rule_id}"))
+
+
+def convert_rule(flat: Flattened, ctx: Context) -> Result:
+    """Convert one flattened rule into a Result (with result.sigma set unless not_converted)."""
+    rule = flat.rule
+    r = Result(rule)
+    r.reasons += flat.errors + [u.reason for u in flat.unsupported if u.severity == BLOCKING]
+    r.notes += [u.reason for u in flat.unsupported if u.severity != BLOCKING]
+    level = ctx.level_map.get(rule.level)
+    if rule.level == 0:
+        r.reasons.insert(0, LEVEL0)
+    elif level is None:
+        r.reasons.append(f"level {rule.level} has no Wazuh 5 level in the level map")
+    detection, used_fields = build_detection(flat, ctx, r)
+    sigma = {
+        "id": rule_uuid(rule.source_file, rule.id),
+        "status": "experimental",
+        "level": level,
+        "logsource": {"product": ctx.product or "TODO"},
+        "metadata": {"title": rule.description.strip() or "TODO",
+                     "description": f"Converted from Wazuh 4.x rule {rule.id} by wazuh-migrate"},
+    }
+    sigma.update(mitre_block(rule, r))
+    sigma["detection"] = detection
+    _review_metadata(rule, ctx, r, used_fields)
+    r.reasons, r.todo, r.notes = (list(dict.fromkeys(x)) for x in (r.reasons, r.todo, r.notes))
+    r.status = NOT_CONVERTED if r.reasons else NEEDS_REVIEW if r.todo else CONVERTED
+    r.sigma = None if r.reasons else sigma
+    return r
+
+
+def _review_metadata(rule: Rule, ctx: Context, r: Result, used_fields: set[str]) -> None:
+    """Add the todo items and notes that do not come from the conditions."""
+    if not ctx.product:
+        r.todo.append("logsource.product: set it to the metadata.title of your Wazuh 5 integration "
+                      "(--product); it must match exactly (notes section 3)")
+    if not rule.description.strip():
+        r.todo.append("metadata.title: the 4.x rule has no description")
+    elif "$(" in rule.description:
+        r.todo.append("metadata.title: replace each $(field) with a {{ <WCS field> }} placeholder "
+                      "(migration page)")
+    if rule.options.get("noalert"):
+        r.todo.append("4.x noalert: the rule matched without alerting; decide what it should do "
+                      "(enabled: false means it is not evaluated at all)")
+    compliance = [g for g in rule.groups if COMPLIANCE.match(g)]
+    if compliance:
+        r.todo.append("compliance groups not converted (no documented 4.x -> 5.x mapping): "
+                      + ", ".join(compliance))
+    other = [g for g in rule.groups if g not in compliance]
+    if other:
+        r.notes.append("4.x groups not converted: " + ", ".join(other))
+    if rule.if_sid:
+        r.notes.append("one event may now create two findings: Wazuh 5 has no if_sid and 'an event "
+                       "produces a finding for every rule it matches' (migration page); former "
+                       f"parents: {', '.join(map(str, rule.if_sid))}")
+    r.notes.append(ID_NOTE)
+    if ctx.wcs_fields is None:
+        r.notes.append("WCS field names not checked against fields.csv (no --wcs-fields)")
+    else:
+        missing = sorted(f for f in used_fields if f not in ctx.wcs_fields)
+        if missing:
+            r.todo.append("WCS fields not in your fields.csv: " + ", ".join(missing))
+
+
+def mitre_block(rule: Rule, r: Result) -> dict:
+    """The mitre block in the rules-page shape. Names stay empty: we have no offline MITRE data."""
+    if not rule.mitre_ids:
+        return {}
+    subs = sorted({i for i in rule.mitre_ids if "." in i})
+    techniques = sorted({i.split(".")[0] for i in rule.mitre_ids})  # T1059.004 belongs to T1059
+    r.todo.append("mitre: fill tactic ids and every name (4.x only has technique ids: "
+                  + ", ".join(rule.mitre_ids) + ")")
+    r.notes.append(MITRE_NOTE)
+    return {"mitre": {"tactic": {"id": [], "name": []},
+                      "technique": {"id": techniques, "name": []},
+                      "subtechnique": {"id": subs, "name": []}}}
+
+
+def build_detection(flat: Flattened, ctx: Context, r: Result) -> tuple[dict, set[str]]:
+    """One selection per path (OR between paths); negated conditions become filters.
+
+    Returns (detection, every WCS field used).
+    """
+    detection: dict = {}
+    used: set[str] = set()
+    parts = []
+    for p, path in enumerate(flat.paths, 1):
+        selections: list[dict] = [{}]
+        filters: list[dict] = []
+        reasons_before = len(r.reasons)
+        for step in path.steps:
+            item = condition_item(step, ctx, r)
+            if item is None:
+                continue
+            key, value, wcs, negated = item
+            used.add(wcs)
+            if negated:
+                filters.append({key: value})
+                key, value = f"{wcs}|exists", True  # notes 8.4 item 11: the field must exist
+            _put(selections, key, value)
+        names = _add_named(detection, f"selection_{p}", [s for s in selections if s])
+        filter_names = _add_named(detection, f"filter_{p}", filters)
+        if not names:
+            if len(r.reasons) == reasons_before:  # otherwise those reasons already explain it
+                r.reasons.append(f"path {p}: no condition left to put in a selection")
+            continue
+        parts.append(" and ".join(names + [f"not {f}" for f in filter_names]))
+    if parts:
+        detection["condition"] = " or ".join(f"({x})" if len(parts) > 1 and " " in x else x for x in parts)
+    return detection, used
+
+
+def _put(selections: list[dict], key: str, value) -> None:
+    """Add key: value to the first selection without that key (one Sigma key per selection)."""
+    for selection in selections:
+        if key not in selection:
+            selection[key] = value
+            return
+    selections.append({key: value})
+
+
+def _add_named(detection: dict, base: str, items: list[dict]) -> list[str]:
+    """Store items as base, base_2, base_3 ... and return their names."""
+    names = [base if i == 0 else f"{base}_{i + 1}" for i in range(len(items))]
+    detection.update(zip(names, items))
+    return names
+
+
+def condition_item(step: Step, ctx: Context, r: Result) -> tuple[str, object, str, bool] | None:
+    """(Sigma key, value, WCS field, negated) for one condition, or None if it adds nothing.
+
+    Every problem is added to r (reasons, todo or notes).
+    """
+    c = step.condition
+    label = f"[{step.rule_id}] <{c.kind}{' ' + c.name if c.name else ''}>"
+    if c.kind in ("match", "regex"):
+        r.reasons.append(f"{label} {c.value!r}: " + FREE_TEXT.format(c.kind))
+        return None
+    if c.kind in DECODER_TAGS:
+        r.todo.append(f"{label} {c.value!r}: no official Wazuh 5 integration title is known for it; "
+                      "choose the integration (logsource.product) whose decoders produce these events "
+                      "and check that it covers what this condition selected")
+        return None
+    wcs = _wcs_field(c.name if c.kind == "field" else c.kind, label, ctx, r)
+    if wcs is None:
+        return None
+    item = _ip_item(c.value, c.attributes, wcs, label, r) if c.kind in ("srcip", "dstip") else \
+        _pattern_item(c, wcs, label, r)
+    if item and item[3] and c.kind != "field":
+        r.todo.append(f"{label}: negate on a missing field is only verified for <field> (notes 8.4 "
+                      "item 11); an exists check was added")
+    return item
+
+
+def _pattern_item(c, wcs: str, label: str, r: Result):
+    """A pattern condition through patterns.py; None (with reasons) if it blocks."""
+    t = translate_condition(c.kind, c.attributes, c.value)
+    if t.kind == PATTERN_BLOCKING:
+        r.reasons += [f"{label} {c.value!r}: {b}" for b in t.blockers]
+        return None
+    suffix, value, todo = sigma_match(t)
+    if todo:
+        r.todo.append(f"{label} {c.value!r}: {todo}")
+    return wcs + suffix, value, wcs, t.negate
+
+
+def _wcs_field(name: str, label: str, ctx: Context, r: Result) -> str | None:
+    """The WCS field for a 4.x field, only from field_map.yaml. None (with a reason) if there is none."""
+    m = ctx.field_map.get(name)
+    if m is None or m.confidence == "none":
+        why = m.reason if m else "not in data/field_map.yaml"
+        r.reasons.append(f"{label}: no WCS field for 4.x field '{name}' ({why})")
+        return None
+    if m.confidence == "ambiguous":
+        r.todo.append(f"{label}: 4.x field '{name}' has several WCS candidates "
+                      f"({', '.join(m.alternatives)}); written as {m.alternatives[0]}, choose one")
+        return m.alternatives[0]
+    r.notes.append(f"field {name} -> {m.wcs_field}: candidate mapping ({m.reason}); "
+                   "verify with Log test (notes section 4)")
+    return m.wcs_field
+
+
+def _ip_item(value: str, attrs: dict, wcs: str, label: str, r: Result):
+    """srcip/dstip: an exact IP (4.x rules page) or a CIDR network (Wazuh 5 'cidr' modifier)."""
+    if not IP.fullmatch(value):
+        r.reasons.append(f"{label} {value!r}: not a plain IP address or CIDR network")
+        return None
+    key = wcs + ("|cidr" if "/" in value else "")
+    return key, value, wcs, attrs.get("negate") == "yes"
+
+
+def sigma_match(t: Translation) -> tuple[str, object, str | None]:
+    """(key suffix, value, todo or None) for a translated pattern.
+
+    Wazuh 5 documents `re` and its `i` flag (rules page, modifiers), but not whether contains /
+    startswith / plain values ignore case (notes section 2). So modifiers are used only when the
+    value has no letter; otherwise the documented `re|i` keeps the 4.x case-insensitive meaning.
+    """
+    if t.modifier and not t.case_insensitive:
+        suffix = "" if t.modifier == "exact" else "|" + t.modifier
+        return suffix, t.values[0] if len(t.values) == 1 else list(t.values), None
+    if t.modifier:
+        return "|re|i", "|".join(MODIFIER_TO_RE[t.modifier].format(escape_pcre(v)) for v in t.values), None
+    regex = t.values[0]
+    if t.case_insensitive:
+        return "|re|i", regex, None
+    if regex.startswith("(?i)"):
+        return "|re|i", regex[4:], None
+    if re.search(r"[A-Za-z]", re.sub(r"\\.", "", regex)):
+        return "|re", regex, ("case-sensitive regex with letters: the Wazuh 5 docs do not state that "
+                              "`re` is case-sensitive by default (notes section 2)")
+    return "|re", regex, None
+
+
+def to_yaml(sigma: dict) -> str:
+    """Dump a rule dict as YAML, keys in our order, deterministic."""
+    return yaml.safe_dump(sigma, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
+
+
+def write_output(results: list[Result], out: Path) -> None:
+    """Write rule_<id>.yml for every rule with YAML, and report.json for all of them.
+
+    A rule without YAML has its old rule_<id>.yml (from an earlier run) removed, so a stale
+    file never looks current. Nothing else in `out` is touched.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    report = []
+    for r in results:
+        path = out / f"rule_{r.rule.id}.yml"
+        if r.sigma is None:
+            path.unlink(missing_ok=True)
+            report.append(r.report_entry(None))
+        else:
+            path.write_text(to_yaml(r.sigma), encoding="utf-8", newline="\n")
+            report.append(r.report_entry(path.name))
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")

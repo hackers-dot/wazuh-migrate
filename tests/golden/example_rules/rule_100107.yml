@@ -1,0 +1,27 @@
+id: 8e649533-28a9-5914-b9f5-54e95abe1638
+status: experimental
+level: critical
+logsource:
+  product: Example integration
+metadata:
+  title: certutil download not started from Explorer.
+  description: Converted from Wazuh 4.x rule 100107 by wazuh-migrate
+mitre:
+  tactic:
+    id: []
+    name: []
+  technique:
+    id:
+    - T1105
+    name: []
+  subtechnique:
+    id: []
+    name: []
+detection:
+  selection_1:
+    process.executable|re|i: certutil\.exe$
+    process.command_line|re|i: -urlcache
+    process.parent.executable|exists: true
+  filter_1:
+    process.parent.executable|re|i: explorer\.exe$
+  condition: selection_1 and not filter_1

@@ -97,7 +97,7 @@ def translate(pattern_type: str | None, value: str, negate: bool = False) -> Tra
         t.kind, t.values = REGEX, [value]  # passes through unchanged
     elif pattern_type == "string":
         # <action> default: exact, case-sensitive string (verified, notes 8.4 item 10).
-        t.kind, t.values = REGEX, ["^" + _escape(value) + "$"]
+        t.kind, t.values = REGEX, ["^" + escape_pcre(value) + "$"]
     elif pattern_type in ("osmatch", "osregex"):
         if pattern_type == "osmatch" and value.startswith("!"):
             value = _leading_bang(t, value)
@@ -291,7 +291,7 @@ def _literal_shape(alt: list[Token]) -> tuple[str, str] | None:
     return modifier, "".join(tok.text for tok in body)
 
 
-def _escape(text: str) -> str:
+def escape_pcre(text: str) -> str:
     """Escape PCRE special characters."""
     return "".join("\\" + c if c in PCRE_SPECIAL else c for c in text)
 
@@ -301,7 +301,7 @@ def _to_pcre(alt: list[Token]) -> str:
     out = []
     for tok in alt:
         if tok.kind == "lit":
-            out.append(_escape(tok.text))
+            out.append(escape_pcre(tok.text))
         elif tok.kind == "class":
             out.append(OS_REGEX_CLASSES[tok.text][0] + tok.quant)
         else:

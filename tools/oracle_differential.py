@@ -1,6 +1,6 @@
 """DEV-ONLY differential test: our translation vs real Wazuh 4.x, on patterns from a ruleset.
 
-Usage:  python tools/oracle_differential.py RULESET_DIR REPORT.json   (needs the lab VM)
+Usage:  python tools/oracle_differential.py RULESET_DIR REPORT.json [SEED] [regex]   (needs the lab VM)
 
 Picks 200 translated (not blocking) osmatch/osregex/string patterns with a fixed seed, makes test
 strings from each pattern's own tokens (plus mutations), and asks both our Translation.matches()
@@ -19,7 +19,7 @@ from logtest_oracle import INCONCLUSIVE, MATCH, Experiment, run_experiments  # n
 
 from wazuh_migrate.parser import parse_path
 from wazuh_migrate.patterns import (
-    BLOCKING, OS_REGEX_CLASSES, check_alternative, split_alternatives, tokenize_os_regex,
+    MODIFIER, OS_REGEX_CLASSES, REGEX, check_alternative, split_alternatives, tokenize_os_regex,
     tokenize_osmatch, translate_condition,
 )
 
@@ -70,24 +70,24 @@ def test_strings(rng: random.Random, pattern_type: str, value: str) -> list[str]
     return [s for s in dict.fromkeys(strings) if s and "\n" not in s]
 
 
-def pick(ruleset: Path) -> list[tuple[str, dict, str]]:
-    """SAMPLE unique translated (kind, attributes, value) conditions, fixed seed."""
+def pick(ruleset: Path, seed: int = SEED, kinds: tuple = (MODIFIER, REGEX)) -> list[tuple[str, dict, str]]:
+    """SAMPLE unique translated (kind, attributes, value) conditions of the given result kinds."""
     seen = {}
     for rule in parse_path(ruleset).rules:
         for c in rule.conditions:
             t = translate_condition(c.kind, c.attributes, c.value)
-            if t.kind != BLOCKING and t.pattern_type != "pcre2":
+            if t.kind in kinds and t.pattern_type != "pcre2":
                 key = (t.pattern_type, c.value, c.attributes.get("negate") == "yes",
                        c.kind if c.kind == "action" else "")
                 seen.setdefault(key, (c.kind, dict(c.attributes), c.value))
     keys = sorted(seen)
-    return [seen[k] for k in random.Random(SEED).sample(keys, min(SAMPLE, len(keys)))]
+    return [seen[k] for k in random.Random(seed).sample(keys, min(SAMPLE, len(keys)))]
 
 
-def main(ruleset: str, report: str) -> None:
+def main(ruleset: str, report: str, seed: int = SEED, only_regex: bool = False) -> None:
     """Run the differential test and print every disagreement."""
-    rng = random.Random(SEED)
-    chosen = pick(Path(ruleset))
+    rng = random.Random(seed)
+    chosen = pick(Path(ruleset), seed, (REGEX,) if only_regex else (MODIFIER, REGEX))
     experiments, translations = [], []
     for kind, attrs, value in chosen:
         t = translate_condition(kind, attrs, value)
@@ -115,4 +115,5 @@ def main(ruleset: str, report: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else SEED,
+         len(sys.argv) > 4 and sys.argv[4] == "regex")

@@ -1,0 +1,21 @@
+id: ac10bc73-0d2d-5cc6-bfdb-1a67bfeae9dd
+status: experimental
+level: medium
+logsource:
+  product: Example integration
+metadata:
+  title: certutil download seen in a process creation event.
+  description: Converted from Wazuh 4.x rule 100108 by wazuh-migrate
+detection:
+  selection_1:
+    process.executable|re|i: certutil\.exe$
+    process.command_line|re|i: -urlcache
+    event.code: '1'
+  selection_2:
+    process.executable|re|i: certutil\.exe$
+    process.command_line|re|i: -urlcache
+    process.parent.executable|exists: true
+    event.code: '1'
+  filter_2:
+    process.parent.executable|re|i: explorer\.exe$
+  condition: selection_1 or (selection_2 and not filter_2)
