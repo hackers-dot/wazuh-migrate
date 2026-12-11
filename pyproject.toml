@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wazuh-migrate"
+version = "0.0.1"
+description = "Convert Wazuh 4.x XML custom rules into Wazuh 5.x Sigma-format rules."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["typer"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+wazuh-migrate = "wazuh_migrate.cli:app"
