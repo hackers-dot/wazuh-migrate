@@ -14,6 +14,15 @@ class Condition:
 
 
 @dataclass
+class RuleError:
+    """A problem that stopped one rule (or a whole file, if rule_id is None) from being parsed."""
+
+    source_file: str
+    rule_id: str | None
+    reason: str
+
+
+@dataclass
 class Rule:
     """One Wazuh 4.x <rule>, with everything we could not handle listed in `unsupported`."""
 

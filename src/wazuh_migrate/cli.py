@@ -1,23 +1,21 @@
 """Command-line interface for wazuh-migrate."""
 
-import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 import typer
 
-from wazuh_migrate.models import Rule
-from wazuh_migrate.parser import parse_rules_file
+from wazuh_migrate.models import Rule, RuleError
+from wazuh_migrate.parser import parse_path
 
 app = typer.Typer(help="Convert Wazuh 4.x XML rules to Wazuh 5.x Sigma-format rules.")
-
-InputFile = typer.Argument(
-    ..., exists=True, dir_okay=False, readable=True, help="Wazuh 4.x XML rules file."
-)
 
 
 @app.command()
 def convert(
-    input_file: Path = InputFile,
+    input_file: Path = typer.Argument(
+        ..., exists=True, dir_okay=False, readable=True, help="Wazuh 4.x XML rules file."
+    ),
     out: Path = typer.Option(Path("out"), "--out", help="Folder to write converted rules to."),
 ) -> None:
     """Convert a Wazuh 4.x rules file (not implemented yet)."""
@@ -25,16 +23,23 @@ def convert(
 
 
 @app.command()
-def inspect(input_file: Path = InputFile) -> None:
-    """Parse a Wazuh 4.x rules file and print one summary line per rule."""
-    try:
-        rules = parse_rules_file(input_file)
-    except (ET.ParseError, ValueError) as err:
-        typer.echo(f"Error: could not parse {input_file}: {err}", err=True)
+def inspect(
+    path: Path = typer.Argument(
+        ..., exists=True, readable=True, help="Wazuh 4.x XML rules file, or a folder of them."
+    ),
+    summary: bool = typer.Option(False, "--summary", help="Print only totals."),
+) -> None:
+    """Parse rules and print one line per rule (or totals with --summary). Exits 1 on errors."""
+    files, rules, errors = parse_path(path)
+    lines = summary_lines(files, rules, errors) if summary else [summary_line(r) for r in rules]
+    for line in lines:
+        typer.echo(line)
+    if not summary:
+        typer.echo(f"{len(rules)} rule(s) parsed from {len(files)} file(s)")
+    for error in errors:
+        typer.echo(error_line(error), err=True)
+    if errors:
         raise typer.Exit(1)
-    for rule in rules:
-        typer.echo(summary_line(rule))
-    typer.echo(f"{len(rules)} rule(s) parsed")
 
 
 def summary_line(rule: Rule) -> str:
@@ -45,3 +50,24 @@ def summary_line(rule: Rule) -> str:
         f"conditions={len(rule.conditions)}  mitre={','.join(rule.mitre_ids) or '-'}  "
         f"unsupported={'; '.join(rule.unsupported) or '-'}"
     )
+
+
+def error_line(error: RuleError) -> str:
+    """Format one parse error for printing."""
+    where = f"rule {error.rule_id}" if error.rule_id else "file"
+    return f"ERROR {error.source_file}: {where}: {error.reason}"
+
+
+def summary_lines(files: list[Path], rules: list[Rule], errors: list[RuleError]) -> list[str]:
+    """Totals for `inspect --summary`, plus the 10 most common unsupported reasons."""
+    # Count each reason once per rule, so one rule with a repeated tag is not counted twice.
+    reasons = Counter(reason for r in rules for reason in set(r.unsupported))
+    lines = [
+        f"files: {len(files)}",
+        f"rules parsed: {len(rules)}",
+        f"parse errors: {len(errors)}",
+        f"rules with unsupported items: {sum(1 for r in rules if r.unsupported)}",
+        "top unsupported reasons:",
+    ]
+    lines += [f"  {count:6}  {reason}" for reason, count in reasons.most_common(10)]
+    return lines

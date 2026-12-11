@@ -19,3 +19,36 @@ def test_missing_input_file_gives_clear_error():
     result = runner.invoke(app, ["convert", "no_such_file.xml"])
     assert result.exit_code != 0
     assert "does not exist" in result.output
+
+
+def _write(folder, name, text):
+    """Write a small rules file into a temp folder."""
+    (folder / name).write_text(text)
+
+
+def test_inspect_exit_code_zero_without_errors(tmp_path):
+    _write(tmp_path, "ok.xml", '<group name="g"><rule id="1" level="1"/></group>')
+    result = runner.invoke(app, ["inspect", str(tmp_path / "ok.xml")])
+    assert result.exit_code == 0
+    assert "1 rule(s) parsed from 1 file(s)" in result.output
+
+
+def test_inspect_prints_errors_and_exits_one(tmp_path):
+    _write(tmp_path, "bad.xml", '<group name="g"><rule level="1"/><rule id="2" level="1"/></group>')
+    result = runner.invoke(app, ["inspect", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "2  level=1" in result.output
+    assert "ERROR" in result.output and "missing its id" in result.output
+
+
+def test_inspect_summary(tmp_path):
+    _write(tmp_path, "a.xml", '<group name="g"><rule id="1" level="1" frequency="2"/>'
+                              '<rule id="2" level="1"><list>x</list><list>y</list></rule></group>')
+    _write(tmp_path, "b.xml", '<group name="g"><rule id="3" level="1"/></group>')
+    result = runner.invoke(app, ["inspect", str(tmp_path), "--summary"])
+    assert result.exit_code == 0
+    out = result.output
+    assert "files: 2" in out and "rules parsed: 3" in out and "parse errors: 0" in out
+    assert "rules with unsupported items: 2" in out
+    assert "     1  <list>: CDB list lookup not supported yet" in out
+    assert "level=" not in out
