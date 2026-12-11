@@ -10,8 +10,8 @@ from typer.testing import CliRunner
 
 from wazuh_migrate.cli import app
 from wazuh_migrate.convert import (
-    CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map,
-    rule_uuid, sigma_match, write_output,
+    CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, Context, auto_product, convert_rule,
+    load_level_map, load_product_map, rule_uuid, sigma_match, write_output,
 )
 from wazuh_migrate.fieldmap import load_field_map
 from wazuh_migrate.flatten import build_index, flatten_all
@@ -23,11 +23,12 @@ GOLDEN = Path(__file__).parent / "golden" / "example_rules"
 FIXTURE_RULESET = Path(__file__).parent / "fixtures" / "ruleset_example"
 
 
-def convert(xml: str, product: str | None = "My integration", wcs: set | None = None) -> dict:
+def convert(xml: str, product: str | None = "My integration", wcs: set | None = None,
+            product_map: dict | None = None) -> dict:
     """Parse rules in one group, convert all of them, return {rule id: Result}."""
     rules = parse_rules_text(f'<group name="t">{xml}</group>', "test.xml").rules
     index, _ = build_index(rules, [])
-    ctx = Context(load_field_map(), load_level_map(), product, wcs)
+    ctx = Context(load_field_map(), load_level_map(), product, wcs, product_map)
     return {f.rule.id: convert_rule(f, ctx) for f in flatten_all(rules, index)}
 
 
@@ -211,8 +212,8 @@ def test_rule_uuid_is_deterministic_and_ignores_the_folder():
 def test_bundled_level_map():
     levels = load_level_map()
     assert set(levels) == set(range(17))
-    assert (levels[0], levels[3], levels[6], levels[9], levels[12], levels[16]) == (
-        None, "informational", "low", "medium", "high", "critical")
+    assert (levels[0], levels[3], levels[6], levels[9], levels[13], levels[14], levels[16]) == (
+        None, "informational", "low", "medium", "high", "critical", "critical")  # official table
 
 
 @pytest.mark.parametrize("text, problem", [
@@ -236,6 +237,49 @@ def test_level_map_override_and_unmapped_level(tmp_path):
     r1, r2 = (convert_rule(f, ctx) for f in flatten_all(rules, index))
     assert r1.sigma["level"] == "critical"
     assert r2.reasons == ["level 16 has no Wazuh 5 level in the level map"]
+
+
+# --- product map ------------------------------------------------------------------------------
+
+def test_bundled_product_map():
+    pm = load_product_map()
+    assert pm["decoded_as"]["sshd"]["title"] == "system-auth"
+    assert pm["integration"]["office365"]["title"] == "o365"
+    assert all(e["source"].startswith("https://") for rows in pm.values() for e in rows.values())
+
+
+@pytest.mark.parametrize("text", ["other: {}\n", "decoded_as: {sshd: {title: x, source: http://x}}\n",
+                                  "decoded_as: {sshd: {source: https://x}}\n"])
+def test_bad_product_map(tmp_path, text):
+    path = tmp_path / "p.yaml"
+    path.write_text(text)
+    with pytest.raises(ValueError, match="product map"):
+        load_product_map(path)
+
+
+PM = {"decoded_as": {"app": {"title": "app-int", "source": "https://x"},
+                     "app2": {"title": "other-int", "source": "https://y"}}}
+
+
+def test_auto_product_from_decoded_as():
+    xml = ('<rule id="1" level="0"><decoded_as>app</decoded_as></rule>'
+           f'<rule id="2" level="3"><if_sid>1</if_sid>{field(IMAGE, "^1$")}<description>x</description></rule>')
+    r = convert(xml, product=None, product_map=PM)[2]
+    assert r.sigma["logsource"] == {"product": "app-int"}
+    assert r.status == NEEDS_REVIEW and len(r.todo) == 1  # only the "events of that index" check
+    assert "standard 'app-int' integration (https://x)" in r.todo[0]
+    assert convert(xml, product="Mine", product_map=PM)[2].sigma["logsource"] == {"product": "Mine"}
+
+
+def test_auto_product_needs_one_known_title():
+    rules = ('<rule id="1" level="0"><decoded_as>app</decoded_as></rule>'
+             '<rule id="2" level="0"><decoded_as>app2</decoded_as></rule>'
+             '<rule id="3" level="0"><decoded_as>unknown</decoded_as></rule>'
+             f'<rule id="4" level="3"><if_sid>1, 2</if_sid>{field(IMAGE, "^1$")}</rule>'
+             f'<rule id="5" level="3"><if_sid>1, 3</if_sid>{field(IMAGE, "^1$")}</rule>'
+             f'<rule id="6" level="3">{field(IMAGE, "^1$")}</rule>')
+    r = convert(rules, product=None, product_map=PM)
+    assert [r[i].sigma["logsource"]["product"] for i in (4, 5, 6)] == ["TODO", "TODO", "TODO"]
 
 
 # --- output -----------------------------------------------------------------------------------

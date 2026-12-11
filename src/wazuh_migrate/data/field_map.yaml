@@ -1,7 +1,9 @@
 # Wazuh 4.x field -> Wazuh 5.x WCS field.
 # Source of every entry: section 4 of docs/wazuh5-format-notes.md.
-# There is NO official 4.x -> 5.x mapping. "candidate" means a WCS field whose official description
-# fits the 4.x field; it still needs to be verified with Log test on a real Wazuh 5 install.
+# Evidence, strongest first (the reason says which one applies; docs/wazuh5-format-notes.md section 9):
+#   "Official table"   - the 4.x -> 5.x field table of the official dashboard migration page.
+#   "Official example" - an official page shows a Wazuh 5 decoder writing the value to that field.
+#   otherwise          - only the WCS description fits (fields.csv); verify with Log test.
 #
 # confidence:
 #   candidate  - one WCS field fits      -> wcs_field is set, alternatives empty
@@ -12,14 +14,14 @@
 srcip:
   wcs_field: source.ip
   confidence: candidate
-  reason: WCS field for the IP address of the source side.
-  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+  reason: Official table (data.srcip); WCS field for the IP address of the source side.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 dstip:
   wcs_field: destination.ip
   confidence: candidate
-  reason: WCS field for the IP address of the destination side.
-  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+  reason: Official table (data.dstip); WCS field for the IP address of the destination side.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 srcport:
   wcs_field: source.port
@@ -34,11 +36,10 @@ dstport:
   source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
 
 srcuser:
-  wcs_field: null
-  alternatives: [source.user.name, user.name]
-  confidence: ambiguous
-  reason: Both hold a user login name; which one 5.x decoders fill is not documented.
-  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+  wcs_field: user.name
+  confidence: candidate
+  reason: Official table maps data.srcuser to user.name.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 dstuser:
   wcs_field: null
@@ -61,17 +62,16 @@ url:
   source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
 
 program_name:
-  wcs_field: null
-  alternatives: [log.syslog.appname, process.name]
-  confidence: ambiguous
-  reason: Syslog application name and process name both fit; usage not documented.
-  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+  wcs_field: process.name
+  confidence: candidate
+  reason: Official table maps predecoder.program_name to process.name (program name from the log header).
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 hostname:
-  wcs_field: host.hostname
+  wcs_field: observer.hostname
   confidence: candidate
-  reason: WCS field for the hostname that the log itself reports.
-  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  reason: Official table maps predecoder.hostname to observer.hostname (host name from the log header), not host.hostname.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 protocol:
   wcs_field: null
@@ -108,26 +108,25 @@ extra_data:
 location:
   wcs_field: wazuh.protocol.location
   confidence: candidate
-  reason: WCS field for where the Wazuh agent collected the event.
-  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  reason: Official table maps location to wazuh.protocol.location.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 full_log:
   wcs_field: null
-  alternatives: [event.original, message]
-  confidence: ambiguous
-  reason: event.original is the raw log but is not indexed; message is not set by every decoder.
-  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  confidence: none
+  reason: Official table maps full_log to event.original, but says that field is not searchable, so a rule cannot use it.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 win.system.eventID:
   wcs_field: event.code
   confidence: candidate
-  reason: The docs say a Windows event ID is stored in event.code.
-  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  reason: Official example - Windows EventID 1117 is written to event.code; the WCS page also names event.code for Windows event IDs.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
 
 win.eventdata.image:
   wcs_field: process.executable
   confidence: candidate
-  reason: WCS field for the absolute path of the process executable.
+  reason: WCS field for the absolute path of the process executable. Official examples only show it for the Defender Process Name field, not for Sysmon Image.
   source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
 
 win.eventdata.commandLine:
@@ -147,3 +146,75 @@ win.eventdata.targetUserName:
   confidence: candidate
   reason: WCS field for the login name of the target user.
   source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+integration:
+  wcs_field: null
+  confidence: none
+  reason: The 4.x integration that produced the event; in 5.x this is wazuh.integration.name (official table, rule.groups row), but the names differ (office365 -> o365, ms-graph -> azure), so values need translating first. See data/product_map.yaml.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
+
+win.system.computer:
+  wcs_field: host.name
+  confidence: candidate
+  reason: Official example - the Windows Computer element is written to host.name (Defender event).
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.system.providerName:
+  wcs_field: null
+  confidence: none
+  reason: No official page writes the provider name to a field; examples only set event.dataset to a short name (defender, sysmon), which needs a value translation.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.system.channel:
+  wcs_field: null
+  confidence: none
+  reason: No official page shows where the Windows channel name is written.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.system.severityValue:
+  wcs_field: null
+  confidence: none
+  reason: The only official example writes Level 4 to log.level information and event.severity 4; AUDIT_SUCCESS, AUDIT_FAILURE, WARNING and ERROR are not shown.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.eventdata.processName:
+  wcs_field: process.executable
+  confidence: candidate
+  reason: Official example - the Defender Process Name field is written to process.executable.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.eventdata.detectionUser:
+  wcs_field: user.name
+  confidence: candidate
+  reason: Official example - the Defender Detection User field is written to user.name.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+win.eventdata.imageLoaded:
+  wcs_field: file.path
+  confidence: candidate
+  reason: Official table of the Sysmon Event ID 6 decoder - ImageLoaded is written to file.path.
+  source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst#L30-L43
+
+win.eventdata.signed:
+  wcs_field: file.code_signature.valid
+  confidence: candidate
+  reason: Official table of the Sysmon Event ID 6 decoder - Signed is written to file.code_signature.valid.
+  source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst#L30-L43
+
+win.eventdata.signature:
+  wcs_field: file.code_signature.subject_name
+  confidence: candidate
+  reason: Official table of the Sysmon Event ID 6 decoder - Signature is written to file.code_signature.subject_name.
+  source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst#L30-L43
+
+win.eventdata.signatureStatus:
+  wcs_field: file.code_signature.status
+  confidence: candidate
+  reason: Official table of the Sysmon Event ID 6 decoder - SignatureStatus is written to file.code_signature.status.
+  source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst#L30-L43
+
+win.eventdata.hashes:
+  wcs_field: null
+  confidence: none
+  reason: Official Sysmon Event ID 6 table splits Hashes into file.hash.sha256, file.hash.sha1 and file.hash.md5, so a 4.x pattern on the whole "SHA256=..." string has no single field to match.
+  source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst#L30-L43

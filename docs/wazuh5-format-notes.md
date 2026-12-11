@@ -168,8 +168,8 @@ Source: "Modifiers" table on the [rules page](https://documentation.wazuh.com/5.
 Things the pages do not say:
 
 - Other Sigma modifiers (for example `utf16le`, `expand`, `fieldref`, `cased`): not listed → **UNKNOWN - needs verification**.
-- Case sensitivity of a plain value or of `contains`: **UNKNOWN - needs verification**. The `re|i` flag suggests `re` is case-sensitive by default, but this is not stated.
-- Wildcards (`*`, `?`) written inside a plain value: **UNKNOWN - needs verification**.
+- Case sensitivity of a plain value or of `contains`: **UNKNOWN - needs verification**. The `re|i` flag suggests `re` is case-sensitive by default, but this is not stated. **Update (section 9):** the official docs source at tag v5.0.0-rc3 says "rule string comparison is case-sensitive"; `contains` and `re` are still not stated separately.
+- Wildcards (`*`, `?`) written inside a plain value: **UNKNOWN - needs verification**. (Section 9: an official rule uses `file.path: '*'` as "has a path", so `*` is at least a wildcard there.)
 
 ---
 
@@ -209,7 +209,7 @@ Source: "Log source" section of the [rules page](https://documentation.wazuh.com
 
 ### 4.x field → WCS field
 
-**There is no official 4.x → 5.x field mapping.** None of these 4.x names (`srcip`, `dstip`, `srcport`, `dstport`, `srcuser`, `dstuser`, `program_name`, `extra_data`, `full_log`, `win.eventdata`, `win.system`) appears on any 5.0-rc page we read. The [migration page](https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html) only says: "Map each custom Wazuh 4.x decoder field to a WCS field, or drop it."
+**Update: section 9 has an official 4.x → 5.x field table and official decoder examples; they replace the matching rows below.** Original finding: **there is no official 4.x → 5.x field mapping.** None of these 4.x names (`srcip`, `dstip`, `srcport`, `dstport`, `srcuser`, `dstuser`, `program_name`, `extra_data`, `full_log`, `win.eventdata`, `win.system`) appears on any 5.0-rc page we read. The [migration page](https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html) only says: "Map each custom Wazuh 4.x decoder field to a WCS field, or drop it."
 
 The table below lists **candidates**: WCS fields that exist in [fields.csv](https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv) and whose official description fits the 4.x field (4.x meaning from the [4.x rules page](https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html)). Whether the standard 5.x decoders actually put the value there is **UNKNOWN - needs verification for every row**. Check each one with Log test (section 7).
 
@@ -357,8 +357,8 @@ The indexer API spec: [content_manager_api.yml](https://documentation.wazuh.com/
 3. Whether `keywords` or `event.original` can match the raw log text (the 4.x `<match>` use case).
 4. Case sensitivity and wildcard rules for plain values and `contains`. The PCRE dialect for `re`.
 5. Support for `1 of` / `all of` conditions and for Sigma correlation rules.
-6. Whether a custom-integration rule can run on events from a standard integration (`linux`, `windows`).
-7. A level mapping from 4.x 0–15 to `informational`…`critical` (no official mapping; we must decide and document our own).
+6. Whether a custom-integration rule can run on events from a standard integration (`linux`, `windows`). **Answered in section 9: yes** (official examples), with `wazuh.integration.name` in the detection to pick the source.
+7. A level mapping from 4.x 0–15 to `informational`…`critical`. **Answered in section 9:** the dashboard migration page gives an official mapping (1-3, 4-6, 7-9, 10-13, 14-16).
 8. Differences between the 5.0-beta and 5.0-rc docs (beta URLs now redirect to rc).
 
 ---
@@ -441,3 +441,113 @@ Every item below still makes the translator return a **blocking** item.
 5. Tabs or newlines at the edges of a pattern value, and spaces at the edges of `srcip` / `dstip` / `decoded_as` / `category` (not tested; none in the default ruleset).
 
 Wazuh 5 side (already UNKNOWN in section 2; the translator does not block on them, they apply to every rule): case sensitivity of plain values / `contains`, whether `*` `?` `\` are wildcards/escapes in plain values (so we never put them in a modifier value), and the exact regex dialect of `re`.
+
+---
+
+## 9. Official 4.x → 5.x evidence: fields, Windows events, integrations (2026-12-11)
+
+Research date: 2026-12-11. Goal: grow `data/field_map.yaml` with only what an official source shows, and add `data/product_map.yaml`.
+
+### 9.1 Where Wazuh 5 publishes its content (and licences)
+
+| Source | What it holds | Licence | How we used it |
+|---|---|---|---|
+| Wazuh CTI feed (Content Manager) | The standard integrations, decoders, rules and KVDBs. "The Wazuh Indexer is responsible for downloading and hosting this content from the CTI feed" (engine README at [wazuh/wazuh v5.0.0-rc3](https://github.com/wazuh/wazuh/blob/v5.0.0-rc3/docs/ref/modules/engine/README.md)); the [CTI page](https://documentation.wazuh.com/5.0-rc/wazuh-cti/how-it-works.html) names the indices `wazuh-threatintel-integrations` / `wazuh-threatintel-decoders` | not stated | **Not publicly browsable**: no feed URL or repository is published; it is only visible inside an installed indexer (Ruleset management). Not read. |
+| [wazuh/wazuh](https://github.com/wazuh/wazuh) at `v5.0.0-rc3` | Engine code; `src/engine/ruleset/` has only schemas and outputs, **no decoders** | GPLv2 | Checked the file tree only |
+| [wazuh/integrations](https://github.com/wazuh/integrations) | Community-contributed 4.x XML (and a few 5.0-beta) integrations; README: "primarily community-contributed … provided as is" | AGPL-3.0 | **Not official** standard content: not used |
+| [wazuh/wazuh-ruleset](https://github.com/wazuh/wazuh-ruleset) | Archived; branch `5.0-dev` last changed 2020 | none set | Outdated: not used |
+| 5.0-rc documentation ([site](https://documentation.wazuh.com/5.0-rc/) and source [wazuh/wazuh-documentation @ v5.0.0-rc3](https://github.com/wazuh/wazuh-documentation/tree/v5.0.0-rc3)) | Migration table, decoder examples, integration names | GPLv2 (README "License") | **Main source**: cited only, nothing copied into the repo |
+| [WCS fields.csv](https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc3/wcs/stateless/events/main/docs/fields.csv) | WCS field names (2378 rows at rc3, 2362 at rc2) | AGPL-3.0 | Every field we map exists in both versions (checked with `missing_wcs_fields`) |
+
+The live 5.0-rc site is **older** than the docs tag `v5.0.0-rc3`: some pages exist only in the tag (for example the vulnerable-driver guide, and the `o365` name). Rows below say which one they come from.
+
+### 9.2 The official 4.x → 5.x field table
+
+Source: [dashboard migration page](https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references), section "Update the field references" (live site). It is written for dashboards, but it states the field equivalences:
+
+| 4.x field | 5.x field | What changed in our field map |
+|---|---|---|
+| `data.srcip` / `data.dstip` | `source.ip` / `destination.ip` | confirmed |
+| `data.srcuser` | `user.name` | `srcuser` was ambiguous → now `user.name` |
+| `predecoder.program_name` | `process.name` | `program_name` was ambiguous → now `process.name` (see 9.6: the converter still treats `<program_name>` as a decoder tag) |
+| `predecoder.hostname` | `observer.hostname` | `hostname` was `host.hostname` → now `observer.hostname` |
+| `location` | `wazuh.protocol.location` | confirmed |
+| `full_log` | `event.original`, "This field isn't searchable or aggregatable" | `full_log` was ambiguous → now `none` (a rule cannot use it) |
+| `rule.groups` | `wazuh.integration.name`: "the integration that generated the event. A Wazuh 4.x rule group … isn't an integration" | basis for the `integration` row (9.4) |
+| `rule.level` | `wazuh.rule.level`: "levels 1 to 3 map to informational, 4 to 6 to low, 7 to 9 to medium, 10 to 13 to high, and 14 to 16 to critical" | **`data/level_map.yaml` now follows this**; our old proposal had 13 = critical |
+
+The same page warns: "Fields under `data.*` depend on the decoder. Check the WCS field that the Wazuh 5.x decoder writes."
+
+### 9.3 Windows events in Wazuh 5
+
+What official pages show:
+
+- **One integration for all Windows event channels.** Defender events are decoded by `decoder/core-wazuh-message/0` → `decoder/windows-event/0` → `decoder/windows-defender/0` and get `wazuh.integration.name: windows`, category `system-activity` ([log data analysis](https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html), "Normalization, decoding, and enrichment"). Sysmon events also go to `windows`: the [PowerShell use case](https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/malware-detection/use-cases/powershell-malware-activity.html) filters Sysmon findings with `wazuh.integration.name: windows`, and the [vulnerable-driver guide](https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/proof-of-concept-guide/detect-vulnerable-driver-loading.rst) (tag only) names `decoder/windows-sysmon/0` "of the standard windows integration". There is **no separate Sysmon integration**; Sysmon is `event.dataset: sysmon` and Defender is `event.dataset: defender`.
+- **The Defender example (EventID 1117), raw XML → WCS:** `EventID` → `event.code` ("1117"); `Computer` → `host.name`; EventData `Process Name` → `process.executable`; `Detection User` → `user.name`; `Path` → `file.path` (with the `file:_` prefix removed); `Threat Name` → `threat.software.name`; `Level` 4 → `event.severity` 4 and `log.level` "information". The decoder also sets values that are not in the log: `event.action` "malware-quarantined", `event.category` ["malware"], `event.dataset` "defender".
+- **The Sysmon Event ID 6 table** (vulnerable-driver guide, tag only, lines 30-43): `ImageLoaded` → `file.path` (+ name, directory, extension); `Hashes` → `file.hash.sha256` / `sha1` / `md5` "one for each algorithm" + `related.hash`; `Signed` → `file.code_signature.valid`; `Signature` → `file.code_signature.subject_name`; `SignatureStatus` → `file.code_signature.status`. The decoder sets `event.action: driver-loaded`.
+- **Not shown anywhere:** where the provider name and the channel name go (no `event.provider` value in any Windows example; the Log test example has `wazuh.protocol.location: "-"`, while an official rule filters on `wazuh.protocol.location: EventChannel`). Nothing on Sysmon Event ID 1 fields (`Image`, `CommandLine`, `ParentImage`, `Hashes` of a process), Security-log fields (`TargetUserName`, `LogonType`, `TargetSid`), `scriptBlockText`, `errorCode` or `originalFileName`.
+
+So for our rows (all in `data/field_map.yaml`):
+
+| 4.x field | Result | Evidence |
+|---|---|---|
+| `win.system.eventID` | `event.code` | Defender example + WCS page |
+| `win.system.computer` | `host.name` (new) | Defender example |
+| `win.eventdata.processName` | `process.executable` (new) | Defender example |
+| `win.eventdata.detectionUser` | `user.name` (new) | Defender example |
+| `win.eventdata.imageLoaded`, `signed`, `signature`, `signatureStatus` | `file.path`, `file.code_signature.valid` / `subject_name` / `status` (new) | Sysmon Event ID 6 table |
+| `win.eventdata.hashes` | `none` | 5.x splits it into one field per algorithm, so a 4.x pattern on the whole `SHA256=…` string has no single target |
+| `win.system.providerName` | `none` | not shown; the closest thing (`event.dataset`) holds a different value (`sysmon`, `defender`) |
+| `win.system.channel` | `none` | not shown |
+| `win.system.severityValue` | `none` | only Level 4 → `log.level: information` is shown; `AUDIT_FAILURE`, `WARNING`, `ERROR` are not |
+| `win.eventdata.image`, `commandLine`, `parentImage`, `targetUserName` | unchanged: candidates from the WCS descriptions only | no official Windows example for these fields |
+
+### 9.4 The 4.x `integration` field and `logsource.product`
+
+- `logsource.product` "does not directly affect detection matching" (rules page, section 3). It is the **title of the integration the rule is stored in** and "decides which detector evaluates the rule".
+- Official examples put a custom rule for standard-integration events in a **custom** integration:
+  - Same title as the source: "The events come from the built-in `system-auth` integration, so create the rule in a custom integration titled `system-auth`" ([findings fields](https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/wcs-field-reference/findings-fields.html)). The same pattern appears for `wazuh-fim`, `wazuh-vd` and `wazuh-sca`.
+  - Another title, with the source picked in the detection: the vulnerable-driver rule has `logsource.product: vulnerable_drivers` and `wazuh.integration.name: windows` in its selection (tag only). The standard Defender rule has `logsource.product: normalized-threats` and runs on events of the `windows` integration (log data analysis page).
+- **Conclusion:** the 4.x `integration` condition is a *detection* condition. Its 5.x field is `wazuh.integration.name`. Moving it into `logsource.product` alone would drop the condition and make the rule match more events. We did **not** map it yet, because the values differ, so the converter would need a value translation (a logic change, not data):
+
+| 4.x `integration` value | 5.x integration | Source |
+|---|---|---|
+| `aws` | `aws` | [AWS: enabling the integration](https://documentation.wazuh.com/5.0-rc/cloud-security/amazon/services/prerequisites/enabling-integration.html) |
+| `gcp` | `gcp` | [GCP: enabling the integration](https://documentation.wazuh.com/5.0-rc/cloud-security/gcp/prerequisites/enabling-integration.html) |
+| `github` | `github` | [GitHub monitoring](https://documentation.wazuh.com/5.0-rc/cloud-security/github/monitoring-github-activity.html) |
+| `office365` | `o365` | [Office 365 page, tag v5.0.0-rc3](https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/cloud-security/office365/monitoring-office365-activity.rst) (the live page does not have this text yet) |
+| `ms-graph` | `azure` ("The Microsoft Graph decoders belong to the azure integration") | [MS Graph page](https://documentation.wazuh.com/5.0-rc/cloud-security/azure/monitoring-ms-graph.html) |
+| `docker` | `docker` | [Docker PoC](https://documentation.wazuh.com/5.0-rc/proof-of-concept-guide/monitoring-docker.html) |
+| `virustotal`, `maltiverse` | **UNKNOWN** | no 5.x page names an integration for them |
+
+- 4.x `decoded_as` values with an official integration: `sshd` → `system-auth` (findings-fields page: "failed SSH logins that the `system-auth` integration decodes"), and `windows_eventchannel` → `windows` (9.3). The other 4.x values (`json`, `smtpd`, `bsd_kernel`, `windows-date-format`, …) have no official integration: **UNKNOWN**.
+- **Assumption, stated:** the docs use the same word for an integration's title in the Integrations table ("Search for `clamav` … click the integration title") and for its `wazuh.integration.name` value. No page states in so many words that title = name.
+- Watch out: "The standard space can have more than one similarly named integration, such as `windows` and `windows-rules`" ([detectors page](https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/detectors.html)).
+
+### 9.5 Other facts from the same official examples
+
+- **Case:** "Sysmon writes hashes in uppercase, and rule string comparison is case-sensitive" (vulnerable-driver guide, tag only). This supports our choice to emit `re|i` for 4.x patterns with letters, because 4.x `osmatch` / `osregex` are case-insensitive (8.4 item 1).
+- **Official rules use** `tags`, `falsepositives`, `metadata.author`, `metadata.references`, a `compliance` block keyed by framework (`pci_dss: ["5.2.2"]`, `nist_800_53: ["SI-3"]`, `gdpr`, `hipaa`, `nis2`, `tsc`, `fedramp`), `event.category|contains`, and `file.path: '*'`. Their `mitre` block uses the rules-page shape with names. So the server accepts the rules-page format (discrepancy table, section 1).
+- **Compliance ids:** the official rule uses PCI DSS `5.2.2` (v4.0 numbering). 4.x groups such as `pci_dss_10.2.4` use v3.2.1 numbers, so a direct copy is not safe; it stays a TODO.
+
+### 9.6 What we changed, and what is still open
+
+- `data/field_map.yaml`:
+  - 4 rows corrected: `srcuser`, `program_name`, `hostname`, `full_log`.
+  - 12 rows added: `integration`, 4 `win.system.*`, 7 `win.eventdata.*`.
+  - Sources updated on the confirmed rows.
+  - The format is unchanged; the `reason` says "Official table" or "Official example".
+- `data/level_map.yaml`: now the official mapping.
+- `data/product_map.yaml`: new. It is used only with `convert --auto-product`, which sets `logsource.product` when every `decoded_as` of a rule maps to one title. The rule keeps a TODO, because `logsource.product` does not filter events.
+- **Open (needs a logic change, not done in this step):**
+  1. Treat `<program_name>` as the field `process.name` instead of as a decoder tag.
+  2. Translate `<field name="integration">` values through `product_map.yaml` into `wazuh.integration.name`.
+  3. Add `wazuh.integration.name: <title>` to the detection when `decoded_as` is known, as in the official vulnerable-driver rule. Then the rule no longer sees other sources' events.
+- **Open (no official source yet):**
+  - Provider and channel fields.
+  - `severityValue` beyond `information`.
+  - Sysmon Event ID 1 and Security-log fields.
+  - `virustotal` and `maltiverse`.
+  - Whether integration title = `wazuh.integration.name`.
+  - Case rules for `contains` and `re`.
+  - The CTI decoders themselves. Only an installed 5.0 indexer shows them, so the next real step is Log test on a 5.0 lab install.

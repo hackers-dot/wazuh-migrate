@@ -7,7 +7,8 @@ from typing import Optional
 import typer
 
 from wazuh_migrate.convert import (
-    CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, write_output,
+    CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, load_product_map,
+    write_output,
 )
 from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
 from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
@@ -38,12 +39,16 @@ def convert(
         help="YAML file mapping 4.x levels 0-16 to Wazuh 5 levels (default: data/level_map.yaml)."),
     product: Optional[str] = typer.Option(
         None, "--product", help="metadata.title of your Wazuh 5 integration (logsource.product)."),
+    auto_product: bool = typer.Option(
+        False, "--auto-product",
+        help="Without --product: take logsource.product from data/product_map.yaml (decoded_as)."),
 ) -> None:
     """Convert the rules in INPUT_FILE to Wazuh 5 YAML. The ruleset is only used for parents."""
     custom, index = _load_with_ruleset(input_file, ruleset)
     try:
         ctx = Context(load_field_map(), load_level_map(level_map), product,
-                      load_wcs_fields(wcs_fields) if wcs_fields else None)
+                      load_wcs_fields(wcs_fields) if wcs_fields else None,
+                      load_product_map() if auto_product else None)
     except ValueError as err:
         typer.echo(f"Error: {err}", err=True)
         raise typer.Exit(1)

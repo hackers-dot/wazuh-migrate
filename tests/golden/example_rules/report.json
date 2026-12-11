@@ -11,7 +11,7 @@
       "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
     ],
     "notes": [
-      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 5716",
       "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
@@ -65,7 +65,7 @@
       "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
     ],
     "notes": [
-      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100",
       "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
@@ -103,7 +103,7 @@
       "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
     ],
     "notes": [
-      "field srcip -> source.ip: candidate mapping (WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
+      "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100, 100103",
       "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
@@ -118,7 +118,7 @@
     "reasons": [],
     "todo": [],
     "notes": [
-      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable. Official examples only show it for the Defender Process Name field, not for Sysmon Image.); verify with Log test (notes section 4)",
       "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
@@ -135,7 +135,7 @@
       "mitre: fill tactic ids and every name (4.x only has technique ids: T1105)"
     ],
     "notes": [
-      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable. Official examples only show it for the Defender Process Name field, not for Sysmon Image.); verify with Log test (notes section 4)",
       "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
       "field win.eventdata.parentImage -> process.parent.executable: candidate mapping (WCS field for the absolute path of the parent process executable.); verify with Log test (notes section 4)",
       "mitre: the rules page uses tactic/technique/subtechnique objects with id and name arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed the rules page",
@@ -153,9 +153,9 @@
     "reasons": [],
     "todo": [],
     "notes": [
-      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable.); verify with Log test (notes section 4)",
+      "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable. Official examples only show it for the Defender Process Name field, not for Sysmon Image.); verify with Log test (notes section 4)",
       "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
-      "field win.system.eventID -> event.code: candidate mapping (The docs say a Windows event ID is stored in event.code.); verify with Log test (notes section 4)",
+      "field win.system.eventID -> event.code: candidate mapping (Official example - Windows EventID 1117 is written to event.code; the WCS page also names event.code for Windows event IDs.); verify with Log test (notes section 4)",
       "field win.eventdata.parentImage -> process.parent.executable: candidate mapping (WCS field for the absolute path of the parent process executable.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100106, 100107",
@@ -169,7 +169,7 @@
     "status": "not_converted",
     "yaml": null,
     "reasons": [
-      "[100109] <field win.eventdata.hashes>: no WCS field for 4.x field 'win.eventdata.hashes' (not in data/field_map.yaml)"
+      "[100109] <field win.eventdata.hashes>: no WCS field for 4.x field 'win.eventdata.hashes' (Official Sysmon Event ID 6 table splits Hashes into file.hash.sha256, file.hash.sha1 and file.hash.md5, so a 4.x pattern on the whole \"SHA256=...\" string has no single field to match.)"
     ],
     "todo": [],
     "notes": [

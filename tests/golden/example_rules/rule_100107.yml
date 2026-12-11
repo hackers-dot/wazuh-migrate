@@ -1,6 +1,6 @@
 id: 8e649533-28a9-5914-b9f5-54e95abe1638
 status: experimental
-level: critical
+level: high
 logsource:
   product: Example integration
 metadata:

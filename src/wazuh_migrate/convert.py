@@ -52,6 +52,7 @@ class Context:
     level_map: dict[int, str | None]
     product: str | None = None  # metadata.title of the user's Wazuh 5 integration
     wcs_fields: set[str] | None = None
+    product_map: dict | None = None  # data/product_map.yaml, only with --auto-product
 
 
 @dataclass
@@ -85,6 +86,28 @@ def load_level_map(path: str | Path | None = None) -> dict[int, str | None]:
     return data
 
 
+def load_product_map(path: str | Path | None = None) -> dict:
+    """Load data/product_map.yaml: {"decoded_as"|"integration": {4.x value: entry}}. ValueError if bad."""
+    text = Path(path).read_text(encoding="utf-8") if path else (
+        files("wazuh_migrate") / "data" / "product_map.yaml").read_text(encoding="utf-8")
+    data = yaml.safe_load(text) or {}
+    if not isinstance(data, dict) or not set(data) <= {"decoded_as", "integration"}:
+        raise ValueError("product map: top-level keys must be decoded_as and/or integration")
+    for kind, rows in data.items():
+        for value, e in (rows or {}).items():
+            if not (isinstance(e, dict) and e.get("title") and str(e.get("source", "")).startswith("https://")):
+                raise ValueError(f"product map {kind}.{value}: needs a title and an https source")
+    return data
+
+
+def auto_product(flat: Flattened, ctx: Context) -> str | None:
+    """The one integration title that every decoded_as of the rule maps to, or None."""
+    rows = (ctx.product_map or {}).get("decoded_as") or {}
+    values = {s.condition.value for p in flat.paths for s in p.steps if s.condition.kind == "decoded_as"}
+    titles = {rows[v]["title"] if v in rows else None for v in values}
+    return titles.pop() if len(titles) == 1 and None not in titles else None
+
+
 def rule_uuid(source_file: str, rule_id: int) -> str:
     """Deterministic UUID from the source file name (not its folder) and the rule id."""
     return str(uuid.uuid5(NAMESPACE, f"{Path(source_file).name}:{rule_id}"))
@@ -101,27 +124,29 @@ def convert_rule(flat: Flattened, ctx: Context) -> Result:
         r.reasons.insert(0, LEVEL0)
     elif level is None:
         r.reasons.append(f"level {rule.level} has no Wazuh 5 level in the level map")
+    product = ctx.product or auto_product(flat, ctx)
     detection, used_fields = build_detection(flat, ctx, r)
     sigma = {
         "id": rule_uuid(rule.source_file, rule.id),
         "status": "experimental",
         "level": level,
-        "logsource": {"product": ctx.product or "TODO"},
+        "logsource": {"product": product or "TODO"},
         "metadata": {"title": rule.description.strip() or "TODO",
                      "description": f"Converted from Wazuh 4.x rule {rule.id} by wazuh-migrate"},
     }
     sigma.update(mitre_block(rule, r))
     sigma["detection"] = detection
-    _review_metadata(rule, ctx, r, used_fields)
+    _review_metadata(rule, ctx, r, used_fields, product)
     r.reasons, r.todo, r.notes = (list(dict.fromkeys(x)) for x in (r.reasons, r.todo, r.notes))
     r.status = NOT_CONVERTED if r.reasons else NEEDS_REVIEW if r.todo else CONVERTED
     r.sigma = None if r.reasons else sigma
     return r
 
 
-def _review_metadata(rule: Rule, ctx: Context, r: Result, used_fields: set[str]) -> None:
+def _review_metadata(rule: Rule, ctx: Context, r: Result, used_fields: set[str],
+                     product: str | None) -> None:
     """Add the todo items and notes that do not come from the conditions."""
-    if not ctx.product:
+    if not product:
         r.todo.append("logsource.product: set it to the metadata.title of your Wazuh 5 integration "
                       "(--product); it must match exactly (notes section 3)")
     if not rule.description.strip():
@@ -225,6 +250,13 @@ def condition_item(step: Step, ctx: Context, r: Result) -> tuple[str, object, st
     label = f"[{step.rule_id}] <{c.kind}{' ' + c.name if c.name else ''}>"
     if c.kind in ("match", "regex"):
         r.reasons.append(f"{label} {c.value!r}: " + FREE_TEXT.format(c.kind))
+        return None
+    known = ((ctx.product_map or {}).get("decoded_as") or {}).get(c.value) if c.kind == "decoded_as" else None
+    if known:
+        r.todo.append(f"{label} {c.value!r}: these events come from the standard '{known['title']}' "
+                      f"integration ({known['source']}); logsource.product does not filter events, so "
+                      "the rule now also sees other events of that index: check the detection is "
+                      f"specific enough, or add wazuh.integration.name: {known['title']} (notes section 9)")
         return None
     if c.kind in DECODER_TAGS:
         r.todo.append(f"{label} {c.value!r}: no official Wazuh 5 integration title is known for it; "

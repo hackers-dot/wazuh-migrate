@@ -18,19 +18,26 @@ def test_bundled_map_loads_and_is_consistent():
     mappings = load_field_map()
     assert mappings["srcip"].wcs_field == "source.ip"
     assert mappings["srcip"].confidence == "candidate"
-    assert mappings["srcuser"].wcs_field is None
-    assert mappings["srcuser"].alternatives == ["source.user.name", "user.name"]
+    assert mappings["srcuser"].wcs_field == "user.name"  # official migration table
+    assert mappings["dstuser"].alternatives == ["destination.user.name", "user.target.name"]
+    assert mappings["hostname"].wcs_field == "observer.hostname"  # official, not host.hostname
+    assert mappings["win.eventdata.hashes"].confidence == "none"  # split per algorithm in 5.x
     assert mappings["extra_data"].confidence == "none"
     assert mappings["extra_data"].wcs_names() == []
     assert all(m.source.startswith("https://") for m in mappings.values())
 
 
-def test_bundled_map_covers_research_section_4():
+def test_bundled_map_covers_research_sections_4_and_9():
     expected = {
         "srcip", "dstip", "srcport", "dstport", "srcuser", "dstuser", "user", "url",
         "program_name", "hostname", "protocol", "action", "status", "id", "extra_data",
         "location", "full_log", "win.system.eventID", "win.eventdata.image",
         "win.eventdata.commandLine", "win.eventdata.parentImage", "win.eventdata.targetUserName",
+        # section 9 (official migration table and examples)
+        "integration", "win.system.computer", "win.system.providerName", "win.system.channel",
+        "win.system.severityValue", "win.eventdata.processName", "win.eventdata.detectionUser",
+        "win.eventdata.imageLoaded", "win.eventdata.signed", "win.eventdata.signature",
+        "win.eventdata.signatureStatus", "win.eventdata.hashes",
     }
     assert set(load_field_map()) == expected
 

@@ -1,0 +1,49 @@
+# 4.x event source -> the standard Wazuh 5 integration that decodes those events.
+#
+# Use: with --auto-product, a rule whose decoded_as values all map to ONE title gets that title as
+# logsource.product. The docs tell you to put a custom rule for events of a built-in integration in
+# a custom integration with the same title, e.g. "The events come from the built-in system-auth
+# integration, so create the rule in a custom integration titled system-auth"
+# (https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/wcs-field-reference/findings-fields.html).
+# logsource.product must equal that integration's metadata.title (rules page).
+#
+# Only rows where an official page names the integration exactly. Evidence is in our own words;
+# docs/wazuh5-format-notes.md section 9 has the details. The "integration" rows are the values of
+# the 4.x `integration` field; they are recorded here for later, because the converter cannot yet
+# translate that field's values (see field_map.yaml, entry integration).
+
+decoded_as:
+  sshd:
+    title: system-auth
+    evidence: Official page says failed SSH logins from the Linux authentication log are decoded by the system-auth integration.
+    source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/wcs-field-reference/findings-fields.html
+  windows_eventchannel:
+    title: windows
+    evidence: Official examples show Windows event channel events (Defender, Sysmon) decoded by the windows integration (wazuh.integration.name windows).
+    source: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+
+integration:
+  aws:
+    title: aws
+    evidence: Official page says to enable the aws integration for the Wazuh module for AWS.
+    source: https://documentation.wazuh.com/5.0-rc/cloud-security/amazon/services/prerequisites/enabling-integration.html
+  gcp:
+    title: gcp
+    evidence: Official page calls the Wazuh ruleset for Google Cloud the gcp integration.
+    source: https://documentation.wazuh.com/5.0-rc/cloud-security/gcp/prerequisites/enabling-integration.html
+  github:
+    title: github
+    evidence: Official page says to enable the github integration before configuring the GitHub module.
+    source: https://documentation.wazuh.com/5.0-rc/cloud-security/github/monitoring-github-activity.html
+  office365:
+    title: o365
+    evidence: Official docs source (tag v5.0.0-rc3, not yet on the live 5.0-rc site) says to enable the o365 integration for the Office 365 module.
+    source: https://github.com/wazuh/wazuh-documentation/blob/v5.0.0-rc3/source/cloud-security/office365/monitoring-office365-activity.rst
+  ms-graph:
+    title: azure
+    evidence: Official page says the Microsoft Graph decoders belong to the azure integration.
+    source: https://documentation.wazuh.com/5.0-rc/cloud-security/azure/monitoring-ms-graph.html
+  docker:
+    title: docker
+    evidence: Official page says to enable the docker integration for Docker events.
+    source: https://documentation.wazuh.com/5.0-rc/proof-of-concept-guide/monitoring-docker.html
