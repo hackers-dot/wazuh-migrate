@@ -360,3 +360,66 @@ The indexer API spec: [content_manager_api.yml](https://documentation.wazuh.com/
 6. Whether a custom-integration rule can run on events from a standard integration (`linux`, `windows`).
 7. A level mapping from 4.x 0–15 to `informational`…`critical` (no official mapping; we must decide and document our own).
 8. Differences between the 5.0-beta and 5.0-rc docs (beta URLs now redirect to rc).
+
+---
+
+## 8. Wazuh 4.x pattern syntax (exact rules for the translator)
+
+Source for everything in this section, unless another link is given: the [4.x regex page](https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/regex.html) (read in full on 2026-12-11). Default `type` per tag: [4.x rules page](https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html) (`<match>` osmatch, `<regex>` and `<field>` osregex, most other tags osmatch).
+
+### 8.1 OS_Regex (`type="osregex"`)
+
+Character classes (table "Supported expressions"):
+
+| Expression | Exact meaning on the page | Our PCRE translation |
+|---|---|---|
+| `\w` | "A-Z, a-z, 0-9, '-', '@', '_' characters" | `[A-Za-z0-9@_-]` |
+| `\d` | "0-9 character" | `[0-9]` |
+| `\s` | "Spaces" — Limitations: "matches only an ASCII space (32), not other whitespace like tab" | `[ ]` |
+| `\t` | "Tabs" | `\t` |
+| `\p` | `()*+,-.:;<=>?[]!"'#$%&\|{}` | `[()*+,\-.:;<=>?\[\]!"'#$%&\|{}]` (exactly these, no `/`, `\`, `@`, `_`, `^`, `` ` ``, `~`) |
+| `\W` `\D` `\S` | "Anything not \w / \d / \s" | `[^A-Za-z0-9@_-]`, `[^0-9]`, `[^ ]` |
+| `\.` | "Anything" | `[\s\S]` (any character) |
+
+- **`.` vs `\.`:** "`.` matches a literal dot, whereas `\.` matches any character" — the opposite of PCRE.
+- **Quantifiers:** only `+` ("one or more") and `*` ("zero or more"). "The * and + modifiers can only be applied to backslash expressions, not bare characters (e.g. \d+ is supported, 0+ is not)". No `?`, `{n,m}`.
+- **Anchors and alternation:** `^` "beginning of the text", `$` "end of the text", `|` "logical or between multiple patterns".
+- **Groups:** `(` `)` exist (they are in the escaping table), but "You cannot use alternation in a group, e.g. (foo|bar) is not permitted".
+- **Escaping:** "To utilize the following characters they must be escaped with: \" → `\$` `\(` `\)` `\\` `\|` `\<`.
+- **Backtracking:** "Complex backtracking is not supported, e.g. \p*\d*\s*\w*: does not match a single colon, because \p* consumes the colon".
+- **No literal `^`, `*`, `+`:** "there is no syntax to match a literal caret, asterisk or plus (although \p will match asterisk or plus, along with some other characters)".
+
+Derived readings (follow from the tables, not stated in words; worth confirming with wazuh-logtest but **not** treated as blocking):
+
+- Characters that are not in any table and not in the escaping list (for example `?` `[` `]` `{` `}` `!` `/` `-` `#` and letters) are ordinary literal characters.
+- A pattern without `^` can match anywhere in the text (because `^` is the operator that ties it to the beginning).
+
+### 8.2 OS_Match / sregex (`type="osmatch"`)
+
+- "only supports simple string matching and the following special characters": `^` (beginning of the text), `$` (end of the text), `|` ("logic: or, between multiple patterns"), `!` ("To negate the expression").
+- Every other character is matched literally. The page lists **no escape character** for osmatch.
+
+### 8.3 PCRE2 (`type="pcre2"`)
+
+- Full PCRE2 syntax, see the page's tables (`.`, `\d`, `\h`, `\s`, `\w`, escapes `\xhh`, `\x{hh..}`, greedy/possessive/lazy quantifiers, `(?i)`).
+- **Case:** "By default, PCRE2 is case-sensitive. Use (?i) for case-insensitive matching."
+- The page's `\s` row says "equal to [\t\r\n\f]" (no space listed). We pass PCRE2 values through unchanged, so this does not affect the translator.
+- **XML:** "The Wazuh XML parser reads a < inside an element value as the start of a new element, and it doesn't decode XML entities." Use `\x3C` / `\x3E`.
+
+### 8.4 UNKNOWN - verify with wazuh-logtest
+
+Every item below makes the translator return a **blocking** item, because the 4.x meaning is not documented.
+
+1. **Case sensitivity of osmatch and OS_Regex.** Not stated on the regex, rules or decoders pages (only PCRE2's is). Applies to every osmatch/osregex pattern that contains a letter.
+2. **`+` or `*` after something that is not a backslash class** (a bare character, an escaped character such as `\(`, or a group): the page only says it is "not supported".
+3. **`^` not at the start, or `$` not at the end, of an alternative** (both types).
+4. **Backtracking:** which cases count as "complex" is not stated. We block when a quantified class can also match what follows it (for example `\w+@` — `\w` includes `@`), because only then can the answer differ from PCRE.
+5. **Alternation inside a group** ("not permitted" — rejected at load time or matched somehow?) and **nested groups** (not mentioned).
+6. **Backslash escapes not in the tables** for OS_Regex (for example `\-`, `\/`, `\x3C`), and **any backslash in osmatch**.
+7. **`!` in osmatch:** where it may appear, what it negates (whole pattern or one alternative), and how to match a literal `!`.
+8. **Empty pattern or empty alternative** (for example `a||b`, trailing `|`).
+9. **Spaces next to `|`** (for example `foo$| bar`): whether they are part of the alternative or trimmed.
+10. **`<action>` type default:** the attribute table cell is unclear ("Use type attribute only for regular expression match. It must be omitted if the action field tries to match a string.").
+11. **`negate="yes"` on a field the event does not have** (does it match?). Not a pattern question, but the converter will need it.
+
+Wazuh 5 side (already UNKNOWN in section 2; the translator does not block on them, they apply to every rule): case sensitivity of plain values / `contains`, whether `*` `?` `\` are wildcards/escapes in plain values (so we never put them in a modifier value), and the exact regex dialect of `re`.

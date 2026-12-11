@@ -112,3 +112,11 @@ def test_flatten_command(tmp_path):
     assert result.exit_code == 1 and "rule 5 not found" in result.output
     result = runner.invoke(app, ["flatten", str(ruleset), "--ruleset", str(ruleset), "--summary"])
     assert result.exit_code == 0 and "rules flattened: 2" in result.output
+
+
+def test_inspect_patterns(tmp_path):
+    _write(tmp_path, "a.xml", '<group name="g"><rule id="1" level="1"><match>^1</match>'
+                              '<regex>\\d+</regex></rule></group>')
+    result = runner.invoke(app, ["inspect", str(tmp_path), "--patterns"])
+    assert result.exit_code == 0
+    assert "patterns: 2" in result.output and "modifier: 1" in result.output

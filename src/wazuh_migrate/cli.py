@@ -10,7 +10,8 @@ from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
 from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
 from wazuh_migrate.flatten import build_index, flatten_all, flatten_summary, format_flattened
 from wazuh_migrate.parser import parse_path
-from wazuh_migrate.scope import scope_lines
+from wazuh_migrate.patterns import pattern_report
+from wazuh_migrate.scope import DEFAULT_REGEX_TYPE, scope_lines
 
 app = typer.Typer(help="Convert Wazuh 4.x XML rules to Wazuh 5.x Sigma-format rules.")
 
@@ -33,10 +34,14 @@ def inspect(
     ),
     summary: bool = typer.Option(False, "--summary", help="Print only totals."),
     scope: bool = typer.Option(False, "--scope", help="Print what the rules' own conditions use."),
+    patterns: bool = typer.Option(False, "--patterns", help="Translate every pattern; print totals."),
 ) -> None:
     """Parse rules and print one line per rule (or totals with --summary). Exits 1 on errors."""
     result = parse_path(path)
-    if scope:
+    if patterns:
+        lines = pattern_report([(c.kind, c.attributes, c.value) for r in result.rules
+                                for c in r.conditions if c.kind in DEFAULT_REGEX_TYPE])
+    elif scope:
         lines = scope_lines(result.rules)
     elif summary:
         lines = summary_lines(result)
