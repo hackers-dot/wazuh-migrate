@@ -1,0 +1,50 @@
+<!-- Example Wazuh 4.x custom rules written for wazuh-migrate tests. -->
+<!-- These are original rules, not copied from the Wazuh default ruleset. -->
+
+<group name="example,ssh,">
+
+  <!-- 100100: child of an existing SSH rule (if_sid) that only fires for one source IP. -->
+  <rule id="100100" level="7">
+    <if_sid>5716</if_sid>
+    <srcip>192.168.50.10</srcip>
+    <description>SSH login failure from the lab jump host.</description>
+  </rule>
+
+  <!-- 100101: plain text match with a MITRE technique and extra groups (note the stray commas). -->
+  <rule id="100101" level="12">
+    <match>nc -e /bin/sh</match>
+    <description>Possible reverse shell started with netcat.</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+    <group>reverse_shell,,attack,</group>
+  </rule>
+
+  <!-- 100102: PCRE2 regex on a decoded Windows field, child of a group instead of a rule id. -->
+  <rule id="100102" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)powershell.+\s-enc(odedcommand)?\s</field>
+    <description>PowerShell started with an encoded command.</description>
+  </rule>
+
+  <!-- 100103: negated condition, fires on SSH failures that are NOT for the backup user. -->
+  <rule id="100103" level="6">
+    <if_sid>100100</if_sid>
+    <match negate="yes">user backup</match>
+    <description>Jump host SSH failure for a non-backup user.</description>
+  </rule>
+
+  <!-- 100104: correlation rule (8 hits in 120s from the same IP); should be reported as unsupported. -->
+  <rule id="100104" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_source_ip />
+    <description>Repeated SSH failures from the jump host.</description>
+  </rule>
+
+  <!-- 100105: two parent rules in one if_sid, separated by a comma and a space. -->
+  <rule id="100105" level="3">
+    <if_sid>100100, 100103</if_sid>
+    <description>Any jump host SSH failure (summary rule).</description>
+  </rule>
+
+</group>
