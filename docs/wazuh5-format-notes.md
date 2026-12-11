@@ -389,7 +389,7 @@ Character classes (table "Supported expressions"):
 - **Backtracking:** "Complex backtracking is not supported, e.g. \p*\d*\s*\w*: does not match a single colon, because \p* consumes the colon".
 - **No literal `^`, `*`, `+`:** "there is no syntax to match a literal caret, asterisk or plus (although \p will match asterisk or plus, along with some other characters)".
 
-Derived readings (follow from the tables, not stated in words; worth confirming with wazuh-logtest but **not** treated as blocking):
+Derived readings (follow from the tables, not stated in words). Both are now **verified** (section 8.4):
 
 - Characters that are not in any table and not in the escaping list (for example `?` `[` `]` `{` `}` `!` `/` `-` `#` and letters) are ordinary literal characters.
 - A pattern without `^` can match anywhere in the text (because `^` is the operator that ties it to the beginning).
@@ -406,20 +406,38 @@ Derived readings (follow from the tables, not stated in words; worth confirming 
 - The page's `\s` row says "equal to [\t\r\n\f]" (no space listed). We pass PCRE2 values through unchanged, so this does not affect the translator.
 - **XML:** "The Wazuh XML parser reads a < inside an element value as the start of a new element, and it doesn't decode XML entities." Use `\x3C` / `\x3E`.
 
-### 8.4 UNKNOWN - verify with wazuh-logtest
+### 8.4 Verified on Wazuh 4.14.11 (2026-12-11)
 
-Every item below makes the translator return a **blocking** item, because the 4.x meaning is not documented.
+How: `tools/logtest_oracle.py` (dev-only) wrote one test rule at a time to a lab manager (Wazuh v4.14.11, rc2) and sent strings through the logtest socket, which is what `/var/ossec/bin/wazuh-logtest` uses (`framework/scripts/wazuh_logtest.py` → `LOGTEST_SOCKET`). A result counts only if logtest's rule trace shows our rule was tried and `full_log` equals the string we sent; otherwise it is "inconclusive". The manager was never restarted and the rules file was removed afterwards. 11 control experiments (documented behaviour: `.` literal, `\.` any, `\w` with `- @ _`, `\s` space only, `\p` set, unanchored search, tabs reach the log) all matched the docs first. Raw results: `tests/fixtures/oracle_wazuh_4.14.11.json` (61 experiments, 211 strings); `tests/test_patterns.py` replays them against the translator.
 
-1. **Case sensitivity of osmatch and OS_Regex.** Not stated on the regex, rules or decoders pages (only PCRE2's is). Applies to every osmatch/osregex pattern that contains a letter.
-2. **`+` or `*` after something that is not a backslash class** (a bare character, an escaped character such as `\(`, or a group): the page only says it is "not supported".
-3. **`^` not at the start, or `$` not at the end, of an alternative** (both types).
-4. **Backtracking:** which cases count as "complex" is not stated. We block when a quantified class can also match what follows it (for example `\w+@` — `\w` includes `@`), because only then can the answer differ from PCRE.
-5. **Alternation inside a group** ("not permitted" — rejected at load time or matched somehow?) and **nested groups** (not mentioned).
-6. **Backslash escapes not in the tables** for OS_Regex (for example `\-`, `\/`, `\x3C`), and **any backslash in osmatch**.
-7. **`!` in osmatch:** where it may appear, what it negates (whole pattern or one alternative), and how to match a literal `!`.
-8. **Empty pattern or empty alternative** (for example `a||b`, trailing `|`).
-9. **Spaces next to `|`** (for example `foo$| bar`): whether they are part of the alternative or trimmed.
-10. **`<action>` type default:** the attribute table cell is unclear ("Use type attribute only for regular expression match. It must be omitted if the action field tries to match a string.").
-11. **`negate="yes"` on a field the event does not have** (does it match?). Not a pattern question, but the converter will need it.
+| # | Question | Result on 4.14.11 | Evidence (pattern: string → result) | Translator |
+|---|---|---|---|---|
+| 1 | Case sensitivity of osmatch / OS_Regex | **Case-insensitive**, in `<match>`, `<regex>` and `<field>` (osmatch and osregex) | `Failed`: `failed`, `FAILED`, `xfAiLeDx` → match | not blocking; `case_insensitive` is set when the pattern has a letter (`re\|i` for regexes) |
+| 2 | `+` / `*` after something that is not a backslash class | `+` after a bare character or after `)` is a **literal `+`**. `*` after `\(` is a **quantifier** | `0+`: `0`, `00` → no, `0+` → match. `(1)+`: `1+` → match, `1`, `11`, `(1)+` → no. `\(*`: `x` → match | `+` after a bare character or `)` → `\+`. Everything else still blocks (not used in the default ruleset) |
+| 3 | `^` not at the start / `$` not at the end of an alternative | **Literal** characters (osmatch and osregex) | `1^2`: `1^2` → match, `12`, `^` → no. `1$2`: `1$2` → match, `12` → no | translated as `\^` / `\$` |
+| 4 | Backtracking | **Differs from PCRE** when a repeated class can also match what follows; no simple rule | `\d+\s*\d`: `12` → **no** (PCRE: yes). `\p*\d*\s*\w*:`: `:`, `::` → no (PCRE: yes). `\d+\.\d+`: `12` → **match** (PCRE: no). `\w+@x`: `a@@x` → no (PCRE: yes). But `\d+\d`, `\w+\w`, `'\S+'`, `\.+ x$`, `\.* x` agree with PCRE | still blocks overlapping cases ("differs from PCRE here") |
+| 5 | Alternation inside a group; nested groups | **Rejected**: "ERROR: (5107): Syntax error on tag 'regex'", the logtest session fails to load | `(1\|2)`, `((1))` | blocks ("Wazuh 4.14.11 rejects the rule") |
+| 6 | Backslash escapes not in the tables (OS_Regex); backslash in osmatch | OS_Regex `\-`, `\x3C`, `\/` are **rejected** (same syntax error). In osmatch a backslash is a **literal** character | osmatch `1\\|2`: `1\\|2`, `2` → match, `1` → no (alternatives `1\` and `2`). osmatch `\S+`: `\S+` → match, `abc` → no | OS_Regex: blocks. osmatch: literal |
+| 7 | `!` in osmatch | **Only a leading `!` negates the whole pattern**; any other `!` is literal, also at the start of a later alternative | `!12`: `34` → match, `12`, `!12` → no. `1!2`: `1!2` → match. `12\|!34`: `12`, `!34` → match, `34` → no | leading `!` + plain text → negate. `!` with `^ $ \|` after it, or together with `negate="yes"`: still blocks (not tested) |
+| 8 | Empty pattern / empty alternative | **Matches every value** (osmatch and osregex) | `''`: `x`, `1`, `-` → match. `1\|\|2`, `1\|`: `3`, `x` → match | still blocks: an always-true condition needs a converter decision |
+| 9 | Spaces next to `\|` and at the edges of the value | **Kept** (not trimmed) | `1\| 2`: `x 2` → match, `x2`, `2` → no. `<match> 2</match>`: `x2` → no. `1 ` : `1x` → no | not blocking. **Parser fixed**: it no longer strips pattern values (202 values in the default ruleset have edge spaces) |
+| 10 | `<action>` with no `type` | **Exact, case-sensitive string**: no anchors, no regex | `^Fail`: `^Fail` → match, `Fail`, `Failed` → no. `Fail`: `fail`, `xFailx` → no | type `string` → regex `^<escaped>$` (case-sensitive) |
+| 11 | `negate="yes"` on a field the event does not have | **Does not match** (the field must exist) | `<field name="wm_absent" negate="yes">^1$</field>`, field absent: no match. Present with `2`: match | pattern unchanged; the converter must add `field\|exists: true` to the negated selection |
+| – | Derived reading: `? [ ] { } !` are plain characters in OS_Regex | **Literal** | `?[1]{2}!`: `x?[1]{2}!y` → match, `?11!` → no. `^1{2}$`: `11` → no | unchanged (already literal) |
+
+Notes on the results:
+
+- Item 2 contradicts the 4.x regex page's limitation "there is no syntax to match a literal caret, asterisk or plus": in practice `0+` and `1^2` match a literal `+` and `^`.
+- Item 4: OS_Regex's real algorithm is unknown; we only know it is *not* PCRE backtracking. Patterns where a repeated class cannot overlap with what follows are safe either way.
+
+### 8.5 Still UNKNOWN - verify with wazuh-logtest
+
+Every item below still makes the translator return a **blocking** item.
+
+1. `*` after a bare character or after `)`, `+` after an escaped character (`\(+`), `+`/`*` at the start of an alternative or right after `^`.
+2. The exact OS_Regex matching algorithm when a repeated class overlaps with what follows (item 4 above).
+3. A leading `!` in osmatch followed by `^`, `$` or `|`, and a leading `!` together with `negate="yes"`.
+4. A lone backslash at the end of an OS_Regex value; an empty `pcre2` value.
+5. Tabs or newlines at the edges of a pattern value, and spaces at the edges of `srcip` / `dstip` / `decoded_as` / `category` (not tested; none in the default ruleset).
 
 Wazuh 5 side (already UNKNOWN in section 2; the translator does not block on them, they apply to every rule): case sensitivity of plain values / `contains`, whether `*` `?` `\` are wildcards/escapes in plain values (so we never put them in a modifier value), and the exact regex dialect of `re`.

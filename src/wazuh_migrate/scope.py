@@ -6,14 +6,14 @@ from wazuh_migrate.models import Rule
 
 # Default `type` of each tag that accepts one, from the attribute tables of the 4.x rules page:
 # https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
-# <action>'s default cell is unclear there ("Use type attribute only for regular expression
-# match. It must be omitted if the action field tries to match a string."), so it is None.
+# <action>'s default cell says "string"; verified on Wazuh 4.14.11 that it means an exact,
+# case-sensitive comparison (docs/wazuh5-format-notes.md 8.4 item 10).
 DEFAULT_REGEX_TYPE = {
     "match": "osmatch", "regex": "osregex", "field": "osregex",
     "srcport": "osmatch", "dstport": "osmatch", "data": "osmatch", "extra_data": "osmatch",
     "user": "osmatch", "system_name": "osmatch", "program_name": "osmatch",
     "protocol": "osmatch", "hostname": "osmatch", "id": "osmatch", "url": "osmatch",
-    "location": "osmatch", "status": "osmatch", "action": None,
+    "location": "osmatch", "status": "osmatch", "action": "string",
 }
 
 FREE_TEXT = {"match", "regex"}

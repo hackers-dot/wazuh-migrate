@@ -300,3 +300,18 @@ def test_numeric_entity_and_bare_ampersand():
 
 def test_keep_entities_literal():
     assert keep_entities_literal("a &amp; b & c") == "a &amp;amp; b &amp; c"
+
+
+def test_condition_value_keeps_edge_spaces():
+    # Wazuh keeps spaces at the edges of a pattern (verified on 4.14.11, notes 8.4 item 9).
+    r = one_rule('<rule id="1" level="1"><match>^Stopping job </match><regex> \\d</regex></rule>')
+    assert [c.value for c in r.conditions] == ["^Stopping job ", " \\d"]
+    assert r.unsupported == []
+
+
+def test_edge_whitespace_that_is_not_verified_is_blocking():
+    r = one_rule('<rule id="1" level="1"><match>\n  x\n</match><srcip> 1.1.1.1</srcip></rule>')
+    assert [u.reason for u in r.unsupported] == [
+        "<match>: tab or newline at the edge of the value: not verified",
+        "<srcip>: space at the edge of the value: only verified for pattern tags",
+    ]

@@ -26,6 +26,9 @@ CONCAT_TAGS = {
     "status",
 }
 
+# Condition tags whose value is not a pattern (no type= attribute).
+NON_PATTERN_TAGS = {"decoded_as", "category", "srcip", "dstip"}
+
 # Tags we know but cannot convert yet. All of them change detection, so they are blocking.
 BLOCKING_TAG_REASONS = {
     "if_matched_sid": "correlation with earlier events not supported yet",
@@ -281,7 +284,12 @@ def _add_child(rule: Rule, child: ET.Element, variables: dict[str, str]) -> None
     elif tag in CONDITION_TAGS:
         attrs = dict(child.attrib)
         name = attrs.pop("name", None) if tag == "field" else None
-        value, missing = substitute_variables(text, variables)
+        raw = child.text or ""  # NOT stripped: Wazuh keeps edge spaces (notes 8.4, item 9)
+        if raw.strip(" ") != raw.strip():
+            _report(rule, f"<{tag}>: tab or newline at the edge of the value: not verified")
+        elif raw != raw.strip() and tag in NON_PATTERN_TAGS:
+            _report(rule, f"<{tag}>: space at the edge of the value: only verified for pattern tags")
+        value, missing = substitute_variables(raw, variables)
         for m in missing:
             _report(rule, f"<{tag}>: undefined variable ${m}")
         for entity in ENTITY.findall(value):

@@ -1,0 +1,1300 @@
+[
+ {
+  "name": "control exact line, match",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "^wmprobe$",
+  "strings": [
+   "wmprobe",
+   "xwmprobe",
+   "wmprobex"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "wmprobe": "match",
+   "xwmprobe": "no match",
+   "wmprobex": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control exact value, field",
+  "tag": "field",
+  "pattern_type": "osmatch",
+  "pattern": "^wmprobe$",
+  "strings": [
+   "wmprobe",
+   "xwmprobe",
+   "wmprobex"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "wmprobe": "match",
+   "xwmprobe": "no match",
+   "wmprobex": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control action is filled",
+  "tag": "action",
+  "pattern_type": "pcre2",
+  "pattern": "^Fail$",
+  "strings": [
+   "Fail",
+   "Failx",
+   "xFail"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Fail": "match",
+   "Failx": "no match",
+   "xFail": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control tab survives",
+  "tag": "match",
+  "pattern_type": "pcre2",
+  "pattern": "^1\\t2$",
+  "strings": [
+   "1\t2",
+   "1 2",
+   "12"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1\t2": "match",
+   "1 2": "no match",
+   "12": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control . is literal",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1.2",
+  "strings": [
+   "1.2",
+   "1x2",
+   "12"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1.2": "match",
+   "1x2": "no match",
+   "12": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control \\. is any char",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "^1\\.2$",
+  "strings": [
+   "1x2",
+   "1.2",
+   "12"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1x2": "match",
+   "1.2": "match",
+   "12": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control \\w has - @ _",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "^\\w+$",
+  "strings": [
+   "a-b@c_d",
+   "a.b",
+   "a b"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "a-b@c_d": "match",
+   "a.b": "no match",
+   "a b": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control \\s is space only",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "^1\\s2$",
+  "strings": [
+   "1 2",
+   "1\t2",
+   "12"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1 2": "match",
+   "1\t2": "no match",
+   "12": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control \\p set",
+  "tag": "field",
+  "pattern_type": "osregex",
+  "pattern": "^\\p$",
+  "strings": [
+   "(",
+   "|",
+   "/",
+   "@",
+   "_",
+   "\\",
+   "^",
+   "~"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "(": "match",
+   "|": "match",
+   "/": "no match",
+   "@": "no match",
+   "_": "no match",
+   "\\": "no match",
+   "^": "no match",
+   "~": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control unanchored osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "12",
+  "strings": [
+   "x12y",
+   "1 2",
+   "21"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x12y": "match",
+   "1 2": "no match",
+   "21": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "control unanchored osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "12",
+  "strings": [
+   "x12y",
+   "1 2",
+   "21"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x12y": "match",
+   "1 2": "no match",
+   "21": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "1 case osmatch match",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "Failed",
+  "strings": [
+   "Failed",
+   "failed",
+   "FAILED",
+   "xfAiLeDx"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Failed": "match",
+   "failed": "match",
+   "FAILED": "match",
+   "xfAiLeDx": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "1 case osregex regex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "Failed",
+  "strings": [
+   "Failed",
+   "failed",
+   "FAILED",
+   "xfAiLeDx"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Failed": "match",
+   "failed": "match",
+   "FAILED": "match",
+   "xfAiLeDx": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "1 case osregex field",
+  "tag": "field",
+  "pattern_type": "osregex",
+  "pattern": "Failed",
+  "strings": [
+   "Failed",
+   "failed",
+   "FAILED",
+   "xfAiLeDx"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Failed": "match",
+   "failed": "match",
+   "FAILED": "match",
+   "xfAiLeDx": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "1 case osmatch field",
+  "tag": "field",
+  "pattern_type": "osmatch",
+  "pattern": "Failed",
+  "strings": [
+   "Failed",
+   "failed",
+   "FAILED",
+   "xfAiLeDx"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Failed": "match",
+   "failed": "match",
+   "FAILED": "match",
+   "xfAiLeDx": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "2 0+",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "0+",
+  "strings": [
+   "0",
+   "00",
+   "0+",
+   "+",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "0": "no match",
+   "00": "no match",
+   "0+": "match",
+   "+": "no match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "2 \\(*",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\(*",
+  "strings": [
+   "(",
+   "((",
+   "(*",
+   "*",
+   "x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "(": "match",
+   "((": "match",
+   "(*": "match",
+   "*": "match",
+   "x": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "2 (1)+",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "(1)+",
+  "strings": [
+   "1",
+   "11",
+   "1+",
+   "(1)+"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "no match",
+   "11": "no match",
+   "1+": "match",
+   "(1)+": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "3 1^2 osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1^2",
+  "strings": [
+   "1^2",
+   "12",
+   "1 2",
+   "^"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1^2": "match",
+   "12": "no match",
+   "1 2": "no match",
+   "^": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "3 1^2 osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1^2",
+  "strings": [
+   "1^2",
+   "12",
+   "1 2",
+   "^"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1^2": "match",
+   "12": "no match",
+   "1 2": "no match",
+   "^": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "3 1$2 osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1$2",
+  "strings": [
+   "1$2",
+   "12",
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1$2": "match",
+   "12": "no match",
+   "1": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "3 1$2 osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1$2",
+  "strings": [
+   "1$2",
+   "12",
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1$2": "match",
+   "12": "no match",
+   "1": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\w+@x",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\w+@x",
+  "strings": [
+   "user@x",
+   "u@x",
+   "@x",
+   "a@@x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "user@x": "match",
+   "u@x": "match",
+   "@x": "no match",
+   "a@@x": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\d+\\d",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\d+\\d",
+  "strings": [
+   "12",
+   "123",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "12": "match",
+   "123": "match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\w+\\w",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\w+\\w",
+  "strings": [
+   "ab",
+   "a",
+   "abc"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "ab": "match",
+   "a": "no match",
+   "abc": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 '\\S+'",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "'\\S+'",
+  "strings": [
+   "'abc'",
+   "'a'",
+   "'a b'"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "'abc'": "match",
+   "'a'": "match",
+   "'a b'": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\.+ x$",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\.+ x$",
+  "strings": [
+   "1 2 x",
+   "1 x",
+   " x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1 2 x": "match",
+   "1 x": "match",
+   " x": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\.* x",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\.* x",
+  "strings": [
+   " x",
+   "1 x",
+   "x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   " x": "match",
+   "1 x": "match",
+   "x": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 doc example",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\p*\\d*\\s*\\w*:",
+  "strings": [
+   ":",
+   "a:",
+   "1 a:",
+   "::"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   ":": "no match",
+   "a:": "match",
+   "1 a:": "match",
+   "::": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\d+\\.\\d+",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\d+\\.\\d+",
+  "strings": [
+   "1.2",
+   "12",
+   "1x2",
+   "123",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1.2": "match",
+   "12": "match",
+   "1x2": "match",
+   "123": "match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "4 \\d+\\s*\\d",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\d+\\s*\\d",
+  "strings": [
+   "12",
+   "1 2",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "12": "no match",
+   "1 2": "match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "5 (1|2)",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "(1|2)",
+  "strings": [
+   "1",
+   "2",
+   "(1|2)",
+   "1|2",
+   "3"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "inconclusive",
+   "2": "inconclusive",
+   "(1|2)": "inconclusive",
+   "1|2": "inconclusive",
+   "3": "inconclusive"
+  },
+  "load_errors": [
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199031\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199031\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199031\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199031\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199031\", 'ERROR: (7311): Failure to initializing session']"
+  ]
+ },
+ {
+  "name": "5 ((1))",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "((1))",
+  "strings": [
+   "1",
+   "((1))",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "inconclusive",
+   "((1))": "inconclusive",
+   "2": "inconclusive"
+  },
+  "load_errors": [
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199032\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199032\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199032\", 'ERROR: (7311): Failure to initializing session']"
+  ]
+ },
+ {
+  "name": "6 \\-1",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\-1",
+  "strings": [
+   "-1",
+   "1",
+   "\\-1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "-1": "inconclusive",
+   "1": "inconclusive",
+   "\\-1": "inconclusive"
+  },
+  "load_errors": [
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199033\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199033\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199033\", 'ERROR: (7311): Failure to initializing session']"
+  ]
+ },
+ {
+  "name": "6 \\x3C",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\x3C",
+  "strings": [
+   "<",
+   "x3C",
+   "\\x3C"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "<": "inconclusive",
+   "x3C": "inconclusive",
+   "\\x3C": "inconclusive"
+  },
+  "load_errors": [
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199034\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199034\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199034\", 'ERROR: (7311): Failure to initializing session']"
+  ]
+ },
+ {
+  "name": "6 \\/",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "\\/",
+  "strings": [
+   "/",
+   "\\/",
+   "x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "/": "inconclusive",
+   "\\/": "inconclusive",
+   "x": "inconclusive"
+  },
+  "load_errors": [
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199035\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199035\", 'ERROR: (7311): Failure to initializing session']",
+   "[\"ERROR: (5107): Syntax error on tag 'regex' in rule 199035\", 'ERROR: (7311): Failure to initializing session']"
+  ]
+ },
+ {
+  "name": "6 osmatch 1\\|2",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1\\|2",
+  "strings": [
+   "1|2",
+   "1\\|2",
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1|2": "match",
+   "1\\|2": "match",
+   "1": "no match",
+   "2": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "6 osmatch \\S+",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "\\S+",
+  "strings": [
+   "\\S+",
+   "abc",
+   "S+"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "\\S+": "match",
+   "abc": "no match",
+   "S+": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "7 !12",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "!12",
+  "strings": [
+   "12",
+   "34",
+   "!12"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "12": "no match",
+   "34": "match",
+   "!12": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "7 1!2",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1!2",
+  "strings": [
+   "1!2",
+   "12",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1!2": "match",
+   "12": "no match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "7 12|!34",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "12|!34",
+  "strings": [
+   "12",
+   "34",
+   "56",
+   "!34"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "12": "match",
+   "34": "no match",
+   "56": "no match",
+   "!34": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "8 empty osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "",
+  "strings": [
+   "x",
+   "1",
+   "-"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x": "match",
+   "1": "match",
+   "-": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "8 empty osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "",
+  "strings": [
+   "x",
+   "1",
+   "-"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x": "match",
+   "1": "match",
+   "-": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "8 1||2 osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1||2",
+  "strings": [
+   "1",
+   "2",
+   "3",
+   "||"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "match",
+   "2": "match",
+   "3": "match",
+   "||": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "8 1| osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1|",
+  "strings": [
+   "1",
+   "2",
+   "x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "match",
+   "2": "match",
+   "x": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "8 1||2 osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1||2",
+  "strings": [
+   "1",
+   "2",
+   "3",
+   "||"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1": "match",
+   "2": "match",
+   "3": "match",
+   "||": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "9 1| 2 osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1| 2",
+  "strings": [
+   "x 2",
+   "x2",
+   "2",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x 2": "match",
+   "x2": "no match",
+   "2": "no match",
+   "1": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "9 1 |2 osmatch",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1 |2",
+  "strings": [
+   "1 x",
+   "1x",
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1 x": "match",
+   "1x": "no match",
+   "1": "no match",
+   "2": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "9 1| 2 osregex",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1| 2",
+  "strings": [
+   "x 2",
+   "x2",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x 2": "match",
+   "x2": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "9 leading space",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": " 2",
+  "strings": [
+   "x 2",
+   "x2",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "x 2": "match",
+   "x2": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "9 trailing space",
+  "tag": "match",
+  "pattern_type": "osmatch",
+  "pattern": "1 ",
+  "strings": [
+   "1 x",
+   "1x",
+   "1"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1 x": "match",
+   "1x": "no match",
+   "1": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "10 action ^Fail",
+  "tag": "action",
+  "pattern_type": null,
+  "pattern": "^Fail",
+  "strings": [
+   "Fail",
+   "Failed",
+   "^Fail",
+   "xFail"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Fail": "no match",
+   "Failed": "no match",
+   "^Fail": "match",
+   "xFail": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "10 action Fail",
+  "tag": "action",
+  "pattern_type": null,
+  "pattern": "Fail",
+  "strings": [
+   "Fail",
+   "xFailx",
+   "fail"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "Fail": "match",
+   "xFailx": "no match",
+   "fail": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "10 action \\d+",
+  "tag": "action",
+  "pattern_type": null,
+  "pattern": "\\d+",
+  "strings": [
+   "123",
+   "\\d+",
+   "x"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "123": "no match",
+   "\\d+": "match",
+   "x": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "11 negate, field absent",
+  "tag": "field",
+  "pattern_type": "osregex",
+  "pattern": "^1$",
+  "strings": [
+   "1",
+   "2"
+  ],
+  "negate": true,
+  "field_name": "wm_absent",
+  "event_field": "wm_other",
+  "results": {
+   "1": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "11 negate, field present",
+  "tag": "field",
+  "pattern_type": "osregex",
+  "pattern": "^1$",
+  "strings": [
+   "1",
+   "2"
+  ],
+  "negate": true,
+  "field_name": "wm_absent",
+  "event_field": "wm_absent",
+  "results": {
+   "1": "no match",
+   "2": "match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "11 control, no negate, absent",
+  "tag": "field",
+  "pattern_type": "osregex",
+  "pattern": "^1$",
+  "strings": [
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm_absent",
+  "event_field": "wm_other",
+  "results": {
+   "1": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "derived ?[1]{2}!",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "?[1]{2}!",
+  "strings": [
+   "?[1]{2}!",
+   "x?[1]{2}!y",
+   "11",
+   "?11!"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "?[1]{2}!": "match",
+   "x?[1]{2}!y": "match",
+   "11": "no match",
+   "?11!": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "derived 1?2",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "1?2",
+  "strings": [
+   "1?2",
+   "12",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1?2": "match",
+   "12": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "derived [12]",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "^[12]$",
+  "strings": [
+   "[12]",
+   "1",
+   "2"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "[12]": "match",
+   "1": "no match",
+   "2": "no match"
+  },
+  "load_errors": []
+ },
+ {
+  "name": "derived 1{2}",
+  "tag": "regex",
+  "pattern_type": "osregex",
+  "pattern": "^1{2}$",
+  "strings": [
+   "1{2}",
+   "11"
+  ],
+  "negate": false,
+  "field_name": "wm",
+  "event_field": null,
+  "results": {
+   "1{2}": "match",
+   "11": "no match"
+  },
+  "load_errors": []
+ }
+]

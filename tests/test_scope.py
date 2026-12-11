@@ -43,10 +43,10 @@ def test_regex_types_use_explicit_type_or_4x_default():
         rule(1, "match"),                 # default osmatch
         rule(2, "regex"),                 # default osregex
         rule(3, "field", type="pcre2"),   # explicit
-        rule(4, "action"),                # default unclear in the 4.x doc
+        rule(4, "action"),                # default "string" (verified)
         rule(5, "srcip", "decoded_as"),   # no regex type at all
     ]
-    assert regex_types(rules) == {"osmatch": 1, "osregex": 1, "pcre2": 1, "unclear default": 1}
+    assert regex_types(rules) == {"osmatch": 1, "osregex": 1, "pcre2": 1, "string": 1}
     assert regex_types(rules, {"field"}) == {"pcre2": 1}
 
 

@@ -1,10 +1,12 @@
 """Tests for the 4.x pattern translator. Every expectation follows docs/wazuh5-format-notes.md section 8.
 
-Most cases use digits and punctuation on purpose: any letter in an osmatch/osregex pattern adds the
-"case sensitivity not documented" blocker, which has its own tests.
+Facts marked "verified" come from wazuh-logtest on Wazuh 4.14.11 (notes 8.4); the raw oracle results
+are replayed in test_oracle_fixture_agrees_with_translator.
 """
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -82,36 +84,58 @@ def test_pcre2_passes_through_unchanged_and_keeps_its_case_rule():
     assert re.search(t.values[0], "post") and not re.search(t.values[0], "PUT")
 
 
+# Verified on Wazuh 4.14.11 (notes 8.4): (type, value, kind, modifier, values, negate, ignore case)
+VERIFIED_CASES = [
+    ("osmatch", "Failed", MODIFIER, "contains", ["Failed"], False, True),          # item 1
+    ("osregex", r"^Fail\w+$", REGEX, None, [r"^Fail[A-Za-z0-9@_-]+$"], False, True),
+    ("osregex", "0+", MODIFIER, "contains", ["0+"], False, False),                 # item 2
+    ("osregex", "(1)+", REGEX, None, [r"(1)\+"], False, False),
+    ("osregex", "1^2", MODIFIER, "contains", ["1^2"], False, False),               # item 3
+    ("osmatch", "1$2", MODIFIER, "contains", ["1$2"], False, False),
+    ("osmatch", r"1\|2", REGEX, None, [r"1\\|2"], False, False),                   # item 6
+    ("osmatch", "!12", MODIFIER, "contains", ["12"], True, False),                 # item 7
+    ("osmatch", "1!2", MODIFIER, "contains", ["1!2"], False, False),
+    ("osmatch", "12|!34", MODIFIER, "contains", ["12", "!34"], False, False),
+    ("osmatch", "1| 2", MODIFIER, "contains", ["1", " 2"], False, False),          # item 9
+    ("osmatch", "^Deactivating service ", MODIFIER, "startswith", ["Deactivating service "], False, True),
+    ("string", "Fail", REGEX, None, ["^Fail$"], False, False),                     # item 10
+    ("string", "a.b*", REGEX, None, [r"^a\.b\*$"], False, False),
+]
+
+
+@pytest.mark.parametrize("ptype, value, kind, modifier, values, negate, nocase", VERIFIED_CASES)
+def test_verified_behaviour(ptype, value, kind, modifier, values, negate, nocase):
+    t = translate(ptype, value)
+    assert (t.kind, t.modifier, t.values, t.negate, t.case_insensitive, t.blockers) == (
+        kind, modifier, values, negate, nocase, [])
+
+
 # (type, 4.x value, part of the expected blocking reason)
 BLOCKING_CASES = [
-    ("osmatch", "", "empty pattern"),
-    ("pcre2", "", "empty pattern"),
-    ("osmatch", "1!2", "'!' in osmatch"),
-    ("osmatch", r"1\|2", "backslash in osmatch"),
-    ("osregex", "0+", "'+' after something that is not a backslash class"),
-    ("osregex", r"\(*", "'*' after something that is not a backslash class"),
-    ("osregex", "(1)+", "'+' after something that is not a backslash class"),
-    ("osregex", "(1|2)", "alternation inside a group"),
-    ("osregex", "((1))", "nested groups"),
+    ("osmatch", "", "matches every value (verified"),                                   # item 8
+    ("osregex", "", "matches every value (verified"),
+    ("osmatch", "1||2", "matches every value (verified"),
+    ("osmatch", "1|", "matches every value (verified"),
+    ("pcre2", "", "not verified for this type"),
+    ("osregex", r"\(*", "'*' after something that is not a backslash class"),          # item 2
+    ("osregex", "0*", "'*' after something that is not a backslash class"),
+    ("osregex", r"\(+", "'+' after something that is not a backslash class"),
+    ("osregex", "^+1", "'+' after something that is not a backslash class"),
+    ("osregex", "(1|2)", "alternation inside a group: Wazuh 4.14.11 rejects"),          # item 5
+    ("osregex", "((1))", "nested groups: Wazuh 4.14.11 rejects"),
+    ("osregex", r"\-1", r"escape \- is not in the OS_Regex tables: Wazuh 4.14.11 rejects"),  # 6
+    ("osregex", r"\x3C", r"escape \x is not in the OS_Regex tables: Wazuh 4.14.11 rejects"),
     ("osregex", "(1", "'(' without ')'"),
     ("osregex", "1)", "')' without '('"),
-    ("osregex", "1^2", "'^' not at the start"),
-    ("osmatch", "1^2", "'^' not at the start"),
-    ("osregex", "1$2", "'$' not at the end"),
-    ("osmatch", "1||2", "empty alternative"),
-    ("osmatch", "1|", "empty alternative"),
-    ("osmatch", "1| 2", "space next to '|'"),
-    ("osmatch", "1 |2", "space next to '|'"),
-    ("osregex", r"\-1", r"escape \- is not documented"),
-    ("osregex", r"\x3C", r"escape \x is not documented"),
     ("osregex", "1\\", "lone backslash"),
-    ("osregex", r"\d*\d", r"\d* can also match what follows it"),
+    ("osmatch", "!^12", "leading '!' followed by ^, $, | or nothing"),                  # item 7
+    ("osmatch", "!", "leading '!' followed by ^, $, | or nothing"),
+    ("osregex", r"\d*\d", r"\d* can also match what follows it"),                      # item 4
     ("osregex", r"\w+@1", r"\w+ can also match what follows it"),     # \w includes @
     ("osregex", r"\p*\d*\s*\w*:", r"\p* can also match"),             # the doc's own example
     ("osregex", r"\d+\s*\d", r"\d+ can also match"),                  # looks past optional \s*
     ("osregex", r"\d+\.\d+", r"\d+ can also match"),                  # \. is ANY char
     (None, "1", "pattern type None"),
-    ("string", "1", "pattern type 'string'"),
     ("pcre2", r"(*UTF)\N{U+202E}", "Python re cannot compile"),
 ]
 
@@ -123,42 +147,70 @@ def test_blocking(ptype, value, reason):
     assert any(reason in b for b in t.blockers), t.blockers
 
 
-def test_unknown_case_sensitivity_blocks_but_shows_the_translation():
+def test_leading_bang_with_negate_attribute_is_blocked():
+    t = translate("osmatch", "!12", negate=True)
+    assert t.kind == BLOCKING and "negate=\"yes\": not verified" in t.blockers[0]
+
+
+def test_case_insensitive_only_when_a_letter_is_present():
     t = translate("osmatch", "^Failed|^error: PAM: Authentication")
-    assert t.kind == BLOCKING
-    assert (t.modifier, t.values) == ("startswith", ["Failed", "error: PAM: Authentication"])
-    assert t.blockers == ["case sensitivity of osmatch is not documented (verify with wazuh-logtest)"]
-    assert translate("osregex", r"\w+").blockers == []  # \w already covers both cases
+    assert (t.kind, t.modifier, t.values, t.case_insensitive) == (
+        MODIFIER, "startswith", ["Failed", "error: PAM: Authentication"], True)
+    assert t.matches("FAILED password") and not t.matches("x Failed")
+    assert translate("osregex", r"\w+").case_insensitive is False  # \w covers both cases
 
 
 def test_negate_is_kept():
     t = translate("osmatch", "^4625$", negate=True)
     assert (t.kind, t.modifier, t.values, t.negate) == (MODIFIER, "exact", ["4625"], True)
     assert t.explain() == "osmatch '^4625$' -> NOT exact ['4625']"
+    assert t.matches("1") and not t.matches("4625")
 
 
-def test_blocked_quantifier_stays_visible():
-    t = translate("osregex", "^+1")
-    assert (t.kind, t.modifier, t.values) == (BLOCKING, "startswith", ["+1"])
+def test_matches_needs_a_translation():
+    with pytest.raises(ValueError):
+        translate(None, "x").matches("x")
 
 
 def test_explain():
     assert translate("osregex", r"\d+").explain() == r"osregex '\\d+' -> re '[0-9]+'"
+    assert translate("osregex", r"a\d").explain() == r"osregex 'a\\d' -> re|i 'a[0-9]'"
     assert translate(None, "x").explain().startswith("None 'x' -> (no translation)  BLOCKED: ")
 
 
 def test_translate_condition_uses_tag_default_and_attributes():
     assert translate_condition("match", {}, "^1").pattern_type == "osmatch"
     assert translate_condition("field", {}, "^1").pattern_type == "osregex"
+    assert translate_condition("action", {}, "1").pattern_type == "string"
     t = translate_condition("field", {"type": "pcre2", "negate": "yes"}, "^1")
     assert (t.pattern_type, t.negate) == ("pcre2", True)
 
 
 def test_pattern_report():
     lines = pattern_report([("match", {}, "^1"), ("regex", {}, r"\d+"), ("match", {}, "abc"),
-                            ("match", {}, "1!2")])
-    assert lines[:4] == [
-        "patterns: 4", "  modifier: 1", "  regex:    1",
-        "  blocking: 2  (blocked only by unknown case sensitivity: 1)",
-    ]
-    assert any("'!' in osmatch" in line for line in lines)
+                            ("match", {}, "")])
+    assert lines[:4] == ["patterns: 4", "  modifier: 2", "  regex:    1", "  blocking: 1"]
+    assert any("matches every value" in line for line in lines)
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "oracle_wazuh_4.14.11.json"
+TAG_TYPE = {"match": "osmatch", "regex": "osregex", "field": "osregex", "action": "string"}
+
+
+def test_oracle_fixture_agrees_with_translator():
+    """Every saved wazuh-logtest result must agree with our translation, unless we block it.
+
+    Item 11 experiments are skipped: they test a negated or absent field (the string is put in
+    another JSON key), which is a converter question, not a pattern question.
+    """
+    experiments = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    checked = 0
+    for exp in experiments:
+        t = translate(exp["pattern_type"] or TAG_TYPE[exp["tag"]], exp["pattern"], exp["negate"])
+        if t.kind == BLOCKING or exp["name"].startswith("11 "):
+            continue
+        for text, verdict in exp["results"].items():
+            assert verdict != "inconclusive", (exp["name"], text)
+            assert t.matches(text) == (verdict == "match"), (exp["name"], text, t.explain())
+            checked += 1
+    assert checked >= 120
