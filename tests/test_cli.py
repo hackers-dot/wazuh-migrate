@@ -44,11 +44,19 @@ def test_inspect_prints_errors_and_exits_one(tmp_path):
 def test_inspect_summary(tmp_path):
     _write(tmp_path, "a.xml", '<group name="g"><rule id="1" level="1" frequency="2"/>'
                               '<rule id="2" level="1"><list>x</list><list>y</list></rule></group>')
-    _write(tmp_path, "b.xml", '<group name="g"><rule id="3" level="1"/></group>')
+    _write(tmp_path, "b.xml", '<group name="g"><rule id="3" level="1"/>'
+                              '<rule id="4" level="1"><options>no_full_log</options></rule>'
+                              '<rule id="5" level="1"><match>a < b</match></rule></group>')
     result = runner.invoke(app, ["inspect", str(tmp_path), "--summary"])
-    assert result.exit_code == 0
+    assert result.exit_code == 0  # warnings alone do not fail
     out = result.output
-    assert "files: 2" in out and "rules parsed: 3" in out and "parse errors: 0" in out
-    assert "rules with unsupported items: 2" in out
-    assert "     1  <list>: CDB list lookup not supported yet" in out
+    assert "files: 2" in out and "rules parsed: 5" in out
+    assert "parse errors: 0" in out and "parse warnings: 1" in out
+    assert "rules with no unsupported items: 2" in out
+    assert "rules with only notes: 1" in out
+    assert "rules with at least one blocking item: 2" in out
+    blocking, notes = out.split("top blocking reasons:")[1].split("top notes:")
+    assert "     1  <list>: CDB list lookup not supported yet" in blocking
+    assert "<options> no_full_log" in notes and "<options>" not in blocking
+    assert "WARNING" in out and "lenient mode" in out
     assert "level=" not in out

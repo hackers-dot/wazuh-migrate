@@ -6,18 +6,31 @@ from pathlib import Path
 import pytest
 
 from wazuh_migrate.cli import summary_line
-from wazuh_migrate.parser import parse_path, parse_rules_file, parse_rules_text, split_list
+from wazuh_migrate.models import BLOCKING, NOTE, Unsupported
+from wazuh_migrate.parser import (
+    escape_stray_lt, parse_path, parse_rules_file, parse_rules_text, split_list,
+    stray_texts, substitute_variables,
+)
 
 SAMPLES = Path(__file__).parent.parent / "samples"
+
+
+def one_rule(rule_xml: str):
+    """Parse a single rule wrapped in a group, and return it."""
+    result = parse_rules_text(f'<group name="g">{rule_xml}</group>')
+    assert result.errors == [] and len(result.rules) == 1
+    return result.rules[0]
 
 
 @pytest.fixture(scope="module")
 def rules():
     """All rules from samples/example_rules.xml, keyed by id."""
-    rules, errors = parse_rules_file(SAMPLES / "example_rules.xml")
-    assert errors == []
-    return {r.id: r for r in rules}
+    result = parse_rules_file(SAMPLES / "example_rules.xml")
+    assert result.errors == [] and result.warnings == []
+    return {r.id: r for r in result.rules}
 
+
+# --- sample file -----------------------------------------------------------------------------
 
 def test_split_list_drops_empty_items():
     assert split_list("a,, b c,") == ["a", "b", "c"]
@@ -36,7 +49,6 @@ def test_if_sid_and_srcip(rules):
     assert [(c.kind, c.value) for c in r.conditions] == [("srcip", "192.168.50.10")]
     assert r.description == "SSH login failure from the lab jump host."
     assert r.unsupported == []
-    assert r.raw_xml.startswith('<rule id="100100"')
 
 
 def test_match_mitre_and_groups(rules):
@@ -62,18 +74,28 @@ def test_negate(rules):
     assert c.name is None
 
 
-def test_frequency_rule_is_unsupported(rules):
+def test_frequency_rule_is_blocking(rules):
     r = rules[100104]
     assert r.options == {"frequency": "8", "timeframe": "120"}
-    text = " ".join(r.unsupported)
+    assert all(u.severity == BLOCKING for u in r.unsupported)
+    text = " ".join(u.reason for u in r.unsupported)
     assert "frequency/timeframe" in text
     assert "<if_matched_sid>" in text
     assert "<same_source_ip>" in text
+    assert r.has_blocking()
 
 
 def test_two_parent_ids(rules):
     assert rules[100105].if_sid == [100100, 100103]
 
+
+def test_summary_line(rules):
+    line = summary_line(rules[100105])
+    assert line.startswith("100105  level=3  parents=100100,100103  conditions=0")
+    assert "[blocking] frequency/timeframe" in summary_line(rules[100104])
+
+
+# --- structure, errors, variables ------------------------------------------------------------
 
 def test_two_top_level_groups_and_comments():
     text = """<?xml version="1.0"?>
@@ -82,17 +104,12 @@ def test_two_top_level_groups_and_comments():
     <!-- second -->
     <group name="b"><rule id="2" level="2"><unknown_tag>y</unknown_tag></rule></group>
     """
-    (r1, r2), errors = parse_rules_text(text, "t.xml")
-    assert errors == []
+    result = parse_rules_text(text, "t.xml")
+    assert result.errors == [] and result.warnings == []
+    r1, r2 = result.rules
     assert (r1.id, r1.groups, r1.options, r1.unsupported) == (1, ["a"], {"noalert": "1"}, [])
     assert (r2.id, r2.groups) == (2, ["b"])
-    assert r2.unsupported == ["<unknown_tag>: not handled yet"]
-
-
-def test_unknown_rule_attribute_is_reported():
-    (r,), _ = parse_rules_text('<group name="g"><rule id="1" level="1" ignore="60"/></group>')
-    assert r.options == {"ignore": "60"}
-    assert r.unsupported == ["attribute ignore: not handled yet"]
+    assert r2.unsupported == [Unsupported("<unknown_tag>: not handled yet", BLOCKING)]
 
 
 def test_bad_rules_become_errors_and_parsing_continues():
@@ -102,8 +119,9 @@ def test_bad_rules_become_errors_and_parsing_continues():
       <rule id="6" level="1"><if_sid>abc</if_sid></rule>
       <rule id="7" level="2"/>
     </group>"""
-    rules, errors = parse_rules_text(text, "bad.xml")
-    assert [r.id for r in rules] == [7]
+    result = parse_rules_text(text, "bad.xml")
+    assert [r.id for r in result.rules] == [7]
+    errors = result.errors
     assert [(e.source_file, e.rule_id) for e in errors] == [
         ("bad.xml", None), ("bad.xml", "5"), ("bad.xml", "6")
     ]
@@ -113,32 +131,26 @@ def test_bad_rules_become_errors_and_parsing_continues():
 
 
 def test_defined_variable_is_substituted():
-    text = """<var name="BAD_USER">root</var>
-    <group name="g"><rule id="1" level="1"><user>$BAD_USER</user></rule></group>"""
-    (r,), errors = parse_rules_text(text)
-    assert errors == []
+    result = parse_rules_text("""<var name="BAD_USER">root</var>
+    <group name="g"><rule id="1" level="1"><user>$BAD_USER</user></rule></group>""")
+    (r,) = result.rules
     assert r.conditions[0].value == "root"
     assert r.unsupported == []
 
 
 def test_two_variables_in_one_value():
-    text = """<var name="A">foo</var><var name="B_2">bar</var>
-    <group name="g"><rule id="1" level="1"><regex>^$A|$B_2$</regex></rule></group>"""
-    (r,), _ = parse_rules_text(text)
-    assert r.conditions[0].value == "^foo|bar$"  # the regex end anchor "$" is left alone
-    assert r.unsupported == []
+    # the regex end anchor "$" is left alone
+    assert substitute_variables("^$A|$B_2$", {"A": "foo", "B_2": "bar"}) == ("^foo|bar$", [])
 
 
-def test_undefined_variable_is_reported():
-    text = '<group name="g"><rule id="1" level="1"><match>$NOPE</match></rule></group>'
-    (r,), _ = parse_rules_text(text)
+def test_undefined_variable_is_blocking():
+    r = one_rule('<rule id="1" level="1"><match>$NOPE</match></rule>')
     assert r.conditions[0].value == "$NOPE"
-    assert r.unsupported == ["<match>: undefined variable $NOPE"]
+    assert r.unsupported == [Unsupported("<match>: undefined variable $NOPE", BLOCKING)]
 
 
 def test_escaped_dollar_is_not_a_variable():
-    text = r'<group name="g"><rule id="1" level="1"><regex>\s+(\$true|1)</regex></rule></group>'
-    (r,), _ = parse_rules_text(text)
+    r = one_rule(r'<rule id="1" level="1"><regex>\s+(\$true|1)</regex></rule>')
     assert r.conditions[0].value == r"\s+(\$true|1)"
     assert r.unsupported == []
 
@@ -147,18 +159,95 @@ def test_parse_path_folder_keeps_going_after_broken_file(tmp_path):
     (tmp_path / "a.xml").write_text('<group name="g"><rule id="1" level="1"/></group>')
     (tmp_path / "b.xml").write_text("<group><rule")
     (tmp_path / "notes.txt").write_text("ignored")
-    files, rules, errors = parse_path(tmp_path)
-    assert [f.name for f in files] == ["a.xml", "b.xml"]
-    assert [r.id for r in rules] == [1]
-    assert len(errors) == 1 and errors[0].rule_id is None
-    assert errors[0].source_file.endswith("b.xml")
+    result = parse_path(tmp_path)
+    assert [f.name for f in result.files] == ["a.xml", "b.xml"]
+    assert [r.id for r in result.rules] == [1]
+    assert len(result.errors) == 1 and result.errors[0].rule_id is None
+    assert result.errors[0].source_file.endswith("b.xml")
 
 
-def test_broken_xml_raises():
-    with pytest.raises(ET.ParseError):
+# --- severity --------------------------------------------------------------------------------
+
+def test_output_only_items_are_notes():
+    r = one_rule("""<rule id="1" level="3" ignore="60">
+        <match>x</match>
+        <options>no_full_log</options>
+        <options>no_log</options>
+        <info type="link">https://example.org/advisory</info>
+        <info>plain note</info>
+    </rule>""")
+    assert {u.severity for u in r.unsupported} == {NOTE}
+    assert len(r.unsupported) == 5
+    assert not r.has_blocking()
+    assert r.info == [("link", "https://example.org/advisory"), (None, "plain note")]
+
+
+def test_unknown_option_and_attribute_are_blocking():
+    r = one_rule('<rule id="1" level="3" overwrite="yes"><options>made_up</options></rule>')
+    assert [u.severity for u in r.unsupported] == [BLOCKING, BLOCKING]
+
+
+@pytest.mark.parametrize("tag", ["list", "if_fts", "if_matched_group", "same_field", "different_url"])
+def test_detection_tags_are_blocking(tag):
+    r = one_rule(f'<rule id="1" level="3"><{tag}>x</{tag}></rule>')
+    assert r.unsupported[0].severity == BLOCKING
+
+
+# --- raw_xml and stray text ------------------------------------------------------------------
+
+def test_raw_xml_is_original_text():
+    original = '<rule id="1" level="1">\n  <!-- keep me -->\n  <match>a &amp; b</match>\n</rule>'
+    text = f'<group name="g"><!-- <rule id="9" level="1"/> -->{original},</group>'
+    result = parse_rules_text(text)
+    assert result.rules[0].raw_xml == original
+    assert [w.reason for w in result.warnings] == ["stray text ',' ignored"]
+
+
+def test_stray_texts():
+    elem = ET.fromstring("<a> x <b/> <c/>y</a>")
+    assert stray_texts(elem) == ["x", "y"]
+
+
+def test_stray_text_inside_rule_is_blocking():
+    r = one_rule('<rule id="1" level="1">oops<match>x</match></rule>')
+    assert r.unsupported == [Unsupported("stray text 'oops' inside rule ignored", BLOCKING)]
+
+
+# --- lenient mode ----------------------------------------------------------------------------
+
+def test_escape_stray_lt():
+    assert escape_stray_lt(r"\<\w+ a < b <ok/> </x> <!-- --> <?p?>") == (
+        r"\&lt;\w+ a &lt; b <ok/> </x> <!-- --> <?p?>", 2
+    )
+
+
+def test_lenient_mode_pcre2_regex(tmp_path):
+    rule = (
+        '<rule id="1" level="5">\n'
+        r'    <regex type="pcre2">Set-.+Url.+\<\w+.*\>.*?\<\/\w+\></regex>'
+        "\n</rule>"
+    )
+    path = tmp_path / "lenient.xml"
+    path.write_text(f'<group name="g">\n{rule}\n</group>\n', encoding="utf-8")
+    before = path.read_bytes()
+
+    result = parse_rules_file(path)
+
+    assert path.read_bytes() == before  # file on disk untouched
+    assert result.errors == []
+    (r,) = result.rules
+    assert r.conditions[0].value == r"Set-.+Url.+\<\w+.*\>.*?\<\/\w+\>"
+    assert r.raw_xml == rule  # original text, not the escaped one
+    (w,) = result.warnings
+    assert w.rule_id is None and "lenient mode" in w.reason and "2 '<'" in w.reason
+
+
+def test_lenient_mode_bare_less_than():
+    result = parse_rules_text('<group name="g"><rule id="1" level="1"><match>a < b</match></rule></group>')
+    assert result.rules[0].conditions[0].value == "a < b"
+    assert len(result.warnings) == 1
+
+
+def test_broken_xml_still_raises_strict_error():
+    with pytest.raises(ET.ParseError, match="mismatched tag"):
         parse_rules_text('<group name="g"><rule id="1" level="1"></group>')
-
-
-def test_summary_line(rules):
-    line = summary_line(rules[100105])
-    assert line.startswith("100105  level=3  parents=100100,100103  conditions=0")
