@@ -15,6 +15,17 @@ CONDITION_TAGS = {
     "status", "url", "data", "extra_data", "location", "id",
 }
 
+# Wazuh 4.x rules.html, section of each tag: "If <tag> label is declared multiple times within the
+# rule ... The resulting value is their concatenation. The resulting value of an attribute
+# corresponds to the one specified in the last label."
+# https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+# <field> is NOT in this set: repeated <field> tags are "evaluated as logical AND conditions".
+CONCAT_TAGS = {
+    "match", "regex", "srcip", "dstip", "srcport", "dstport", "data", "extra_data", "user",
+    "system_name", "program_name", "protocol", "hostname", "id", "url", "location", "action",
+    "status",
+}
+
 # Tags we know but cannot convert yet. All of them change detection, so they are blocking.
 BLOCKING_TAG_REASONS = {
     "if_matched_sid": "correlation with earlier events not supported yet",
@@ -35,6 +46,8 @@ VARIABLE = re.compile(r"(?<!\\)\$([A-Za-z_][A-Za-z0-9_]*)")
 # A "<" that cannot start a tag: "\<" or "<" not followed by a letter, "/", "!" or "?".
 STRAY_LT = re.compile(r"\\<|<(?![A-Za-z/!?])")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
+# An XML entity such as &amp; &lt; &#60; &#x3C;
+ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);")
 RAW_RULE = re.compile(r"(?<!\\)<rule\b[^>]*?/>|(?<!\\)<rule\b.*?</rule\s*>", re.S)
 
 
@@ -82,6 +95,16 @@ def wrap(text: str) -> str:
     return f"<wazuh_migrate_root>{XML_DECLARATION.sub('', text)}</wazuh_migrate_root>"
 
 
+def keep_entities_literal(text: str) -> str:
+    """Escape every '&' so the XML parser keeps '&amp;' as the 5 characters '&amp;'.
+
+    Wazuh 4.x "doesn't decode XML entities" (4.x regex.html, "Matching < and > characters"):
+    https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/regex.html
+    A bare '&' is also accepted this way, like Wazuh does.
+    """
+    return text.replace("&", "&amp;")
+
+
 def escape_stray_lt(text: str) -> tuple[str, int]:
     """Lenient mode: turn every '<' that cannot start a tag into '&lt;'. Returns (text, count)."""
     return STRAY_LT.subn(lambda m: m.group(0)[:-1] + "&lt;", text)
@@ -89,6 +112,7 @@ def escape_stray_lt(text: str) -> tuple[str, int]:
 
 def _parse_xml(text: str, source_file: str, result: ParseResult) -> ET.Element:
     """Parse strictly; if that fails, retry once in lenient mode and record a warning."""
+    text = keep_entities_literal(text)
     try:
         return ET.fromstring(wrap(text))
     except ET.ParseError as strict_error:
@@ -221,11 +245,24 @@ def _check_rule_attributes(rule: Rule) -> None:
             _report(rule, f"attribute {name}: not handled yet")
 
 
+def _add_condition(rule: Rule, new: Condition) -> None:
+    """Add a condition. A repeated CONCAT_TAGS tag is merged into the first one, as Wazuh 4.x does:
+    values are concatenated and the attributes are those of the last tag."""
+    if new.kind in CONCAT_TAGS:
+        for old in rule.conditions:
+            if old.kind == new.kind:
+                old.value += new.value
+                old.attributes = new.attributes
+                _report(rule, f"<{new.kind}> repeated: values concatenated as Wazuh 4.x does", NOTE)
+                return
+    rule.conditions.append(new)
+
+
 def _add_child(rule: Rule, child: ET.Element, variables: dict[str, str]) -> None:
     """Store one child tag of a <rule> in the right place on the Rule."""
     tag, text = child.tag, (child.text or "").strip()
     if tag == "description":
-        rule.description = text
+        rule.description += text  # repeated <description>: "their concatenation" (4.x rules.html)
     elif tag == "if_sid":
         rule.if_sid += [_to_int(x, "if_sid") for x in split_list(text)]
     elif tag == "if_group":
@@ -247,7 +284,9 @@ def _add_child(rule: Rule, child: ET.Element, variables: dict[str, str]) -> None
         value, missing = substitute_variables(text, variables)
         for m in missing:
             _report(rule, f"<{tag}>: undefined variable ${m}")
-        rule.conditions.append(Condition(kind=tag, name=name, value=value, attributes=attrs))
+        for entity in ENTITY.findall(value):
+            _report(rule, f"<{tag}>: {entity} kept literally (Wazuh 4.x does not decode entities)", NOTE)
+        _add_condition(rule, Condition(kind=tag, name=name, value=value, attributes=attrs))
     elif tag in BLOCKING_TAG_REASONS:
         _report(rule, f"<{tag}>: {BLOCKING_TAG_REASONS[tag]}")
     elif tag.startswith(("same_", "different_", "not_same_")):

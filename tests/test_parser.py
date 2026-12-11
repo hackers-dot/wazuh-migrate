@@ -8,7 +8,7 @@ import pytest
 from wazuh_migrate.cli import summary_line
 from wazuh_migrate.models import BLOCKING, NOTE, Unsupported
 from wazuh_migrate.parser import (
-    escape_stray_lt, parse_path, parse_rules_file, parse_rules_text, split_list,
+    escape_stray_lt, keep_entities_literal, parse_path, parse_rules_file, parse_rules_text, split_list,
     stray_texts, substitute_variables,
 )
 
@@ -251,3 +251,52 @@ def test_lenient_mode_bare_less_than():
 def test_broken_xml_still_raises_strict_error():
     with pytest.raises(ET.ParseError, match="mismatched tag"):
         parse_rules_text('<group name="g"><rule id="1" level="1"></group>')
+
+
+# --- repeated tags and entities (Wazuh 4.x behaviour) ----------------------------------------
+
+def test_repeated_match_is_concatenated_with_last_attributes():
+    r = one_rule("""<rule id="1" level="1">
+        <match type="pcre2">foo</match>
+        <srcip>10.0.0.1</srcip>
+        <match negate="yes">bar</match>
+    </rule>""")
+    assert [(c.kind, c.value, c.attributes) for c in r.conditions] == [
+        ("match", "foobar", {"negate": "yes"}),  # attributes of the LAST tag only
+        ("srcip", "10.0.0.1", {}),
+    ]
+    assert r.unsupported == [Unsupported("<match> repeated: values concatenated as Wazuh 4.x does", NOTE)]
+
+
+def test_repeated_regex_is_concatenated():
+    r = one_rule(r'<rule id="1" level="1"><regex>^a\d+</regex><regex>b$</regex></rule>')
+    assert [(c.kind, c.value) for c in r.conditions] == [("regex", r"^a\d+b$")]
+
+
+def test_repeated_field_stays_separate_and():
+    r = one_rule('<rule id="1" level="1"><field name="a">x</field><field name="b">y</field></rule>')
+    assert [(c.name, c.value) for c in r.conditions] == [("a", "x"), ("b", "y")]
+    assert r.unsupported == []
+
+
+def test_repeated_description_is_concatenated():
+    r = one_rule('<rule id="1" level="1"><description>a </description><description>b</description></rule>')
+    assert r.description == "ab"  # each text is stripped first
+
+
+def test_entity_is_kept_literally_with_note():
+    r = one_rule('<rule id="1" level="1"><match>a &amp; b</match></rule>')
+    assert r.conditions[0].value == "a &amp; b"
+    assert r.unsupported == [
+        Unsupported("<match>: &amp; kept literally (Wazuh 4.x does not decode entities)", NOTE)
+    ]
+
+
+def test_numeric_entity_and_bare_ampersand():
+    r = one_rule('<rule id="1" level="1"><regex>x&#60;y</regex><user>a&b</user></rule>')
+    assert [c.value for c in r.conditions] == ["x&#60;y", "a&b"]
+    assert [u.severity for u in r.unsupported] == [NOTE]  # only the real entity gets a note
+
+
+def test_keep_entities_literal():
+    assert keep_entities_literal("a &amp; b & c") == "a &amp;amp; b &amp; c"

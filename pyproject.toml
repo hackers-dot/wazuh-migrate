@@ -9,10 +9,13 @@ description = "Convert Wazuh 4.x XML custom rules into Wazuh 5.x Sigma-format ru
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["typer"]
+dependencies = ["typer", "pyyaml"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
+[tool.setuptools.package-data]
+wazuh_migrate = ["data/*.yaml"]
 
 [project.scripts]
 wazuh-migrate = "wazuh_migrate.cli:app"

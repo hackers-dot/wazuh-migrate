@@ -1,0 +1,149 @@
+# Wazuh 4.x field -> Wazuh 5.x WCS field.
+# Source of every entry: section 4 of docs/wazuh5-format-notes.md.
+# There is NO official 4.x -> 5.x mapping. "candidate" means a WCS field whose official description
+# fits the 4.x field; it still needs to be verified with Log test on a real Wazuh 5 install.
+#
+# confidence:
+#   candidate  - one WCS field fits      -> wcs_field is set, alternatives empty
+#   ambiguous  - several WCS fields fit  -> wcs_field is null, alternatives lists them
+#   none       - no WCS field fits       -> wcs_field is null, alternatives empty
+# Reasons are our own words, not copied from the AGPL-licensed fields.csv.
+
+srcip:
+  wcs_field: source.ip
+  confidence: candidate
+  reason: WCS field for the IP address of the source side.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+dstip:
+  wcs_field: destination.ip
+  confidence: candidate
+  reason: WCS field for the IP address of the destination side.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+srcport:
+  wcs_field: source.port
+  confidence: candidate
+  reason: WCS field for the port of the source side.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+dstport:
+  wcs_field: destination.port
+  confidence: candidate
+  reason: WCS field for the port of the destination side.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+srcuser:
+  wcs_field: null
+  alternatives: [source.user.name, user.name]
+  confidence: ambiguous
+  reason: Both hold a user login name; which one 5.x decoders fill is not documented.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+dstuser:
+  wcs_field: null
+  alternatives: [destination.user.name, user.target.name]
+  confidence: ambiguous
+  reason: Both hold a target user login name; which one 5.x decoders fill is not documented.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+user:
+  wcs_field: user.name
+  confidence: candidate
+  reason: WCS field for the user login name; listed as a key field.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/key-wcs-fields.html
+
+url:
+  wcs_field: null
+  alternatives: [url.original, url.full]
+  confidence: ambiguous
+  reason: One is the URL as seen in the source, the other the full unparsed URL; usage not documented.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+program_name:
+  wcs_field: null
+  alternatives: [log.syslog.appname, process.name]
+  confidence: ambiguous
+  reason: Syslog application name and process name both fit; usage not documented.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+hostname:
+  wcs_field: host.hostname
+  confidence: candidate
+  reason: WCS field for the hostname that the log itself reports.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+
+protocol:
+  wcs_field: null
+  alternatives: [network.transport, network.protocol]
+  confidence: ambiguous
+  reason: Transport protocol (tcp) and application protocol (http) are separate WCS fields.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+action:
+  wcs_field: event.action
+  confidence: candidate
+  reason: WCS field for the action the source reports.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+status:
+  wcs_field: null
+  confidence: none
+  reason: 4.x status is free text, but event.outcome only allows a few fixed ECS values.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+
+id:
+  wcs_field: null
+  alternatives: [event.id, event.code]
+  confidence: ambiguous
+  reason: Event id given by the source and event code both fit; usage not documented.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+extra_data:
+  wcs_field: null
+  confidence: none
+  reason: No WCS field matches the meaning of 4.x extra_data.
+  source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html
+
+location:
+  wcs_field: wazuh.protocol.location
+  confidence: candidate
+  reason: WCS field for where the Wazuh agent collected the event.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+
+full_log:
+  wcs_field: null
+  alternatives: [event.original, message]
+  confidence: ambiguous
+  reason: event.original is the raw log but is not indexed; message is not set by every decoder.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+
+win.system.eventID:
+  wcs_field: event.code
+  confidence: candidate
+  reason: The docs say a Windows event ID is stored in event.code.
+  source: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+
+win.eventdata.image:
+  wcs_field: process.executable
+  confidence: candidate
+  reason: WCS field for the absolute path of the process executable.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+win.eventdata.commandLine:
+  wcs_field: process.command_line
+  confidence: candidate
+  reason: WCS field for the full command line that started the process.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+win.eventdata.parentImage:
+  wcs_field: process.parent.executable
+  confidence: candidate
+  reason: WCS field for the absolute path of the parent process executable.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv
+
+win.eventdata.targetUserName:
+  wcs_field: user.target.name
+  confidence: candidate
+  reason: WCS field for the login name of the target user.
+  source: https://github.com/wazuh/wazuh-indexer-plugins/blob/v5.0.0-rc2/wcs/stateless/events/main/docs/fields.csv

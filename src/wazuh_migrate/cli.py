@@ -6,7 +6,9 @@ from pathlib import Path
 import typer
 
 from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
+from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
 from wazuh_migrate.parser import parse_path
+from wazuh_migrate.scope import scope_lines
 
 app = typer.Typer(help="Convert Wazuh 4.x XML rules to Wazuh 5.x Sigma-format rules.")
 
@@ -28,10 +30,13 @@ def inspect(
         ..., exists=True, readable=True, help="Wazuh 4.x XML rules file, or a folder of them."
     ),
     summary: bool = typer.Option(False, "--summary", help="Print only totals."),
+    scope: bool = typer.Option(False, "--scope", help="Print what the rules' own conditions use."),
 ) -> None:
     """Parse rules and print one line per rule (or totals with --summary). Exits 1 on errors."""
     result = parse_path(path)
-    if summary:
+    if scope:
+        lines = scope_lines(result.rules)
+    elif summary:
         lines = summary_lines(result)
     else:
         lines = [summary_line(r) for r in result.rules]
@@ -43,6 +48,28 @@ def inspect(
     for error in result.errors:
         typer.echo(issue_line("ERROR", error), err=True)
     if result.errors:
+        raise typer.Exit(1)
+
+
+@app.command("check-fields")
+def check_fields(
+    wcs_fields: Path = typer.Option(
+        ..., "--wcs-fields", exists=True, dir_okay=False, readable=True,
+        help="Your copy of WCS fields.csv (wazuh-indexer-plugins, wcs/stateless/events/main/docs).",
+    ),
+) -> None:
+    """Check that every WCS field named in the field map exists in fields.csv. Exits 1 if not."""
+    try:
+        known = load_wcs_fields(wcs_fields)
+    except ValueError as err:
+        typer.echo(f"Error: {err}", err=True)
+        raise typer.Exit(1)
+    mappings = load_field_map()
+    missing = missing_wcs_fields(mappings, known)
+    for item in missing:
+        typer.echo(f"MISSING {item}", err=True)
+    typer.echo(f"{len(mappings)} mapped 4.x fields, {len(known)} WCS fields, {len(missing)} missing")
+    if missing:
         raise typer.Exit(1)
 
 

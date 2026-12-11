@@ -60,3 +60,29 @@ def test_inspect_summary(tmp_path):
     assert "<options> no_full_log" in notes and "<options>" not in blocking
     assert "WARNING" in out and "lenient mode" in out
     assert "level=" not in out
+
+
+def test_check_fields_ok_and_missing(tmp_path):
+    from wazuh_migrate.fieldmap import load_field_map
+    names = {n for m in load_field_map().values() for n in m.wcs_names()}
+    header = "ECS_Version,Indexed,Field_Set,Field,Type,Level,Normalization,Example,Description\n"
+    full = tmp_path / "full.csv"
+    full.write_text(header + "".join(f"9.1.0,true,x,{n},keyword,core,,,d\n" for n in sorted(names)))
+    result = runner.invoke(app, ["check-fields", "--wcs-fields", str(full)])
+    assert result.exit_code == 0, result.output
+    assert "0 missing" in result.output
+
+    partial = tmp_path / "partial.csv"
+    partial.write_text(header + "9.1.0,true,source,source.ip,ip,core,,,d\n")
+    result = runner.invoke(app, ["check-fields", "--wcs-fields", str(partial)])
+    assert result.exit_code == 1
+    assert "MISSING dstip -> destination.ip" in result.output
+
+
+def test_inspect_scope(tmp_path):
+    _write(tmp_path, "a.xml", '<group name="g"><rule id="1" level="1"><match>x</match></rule>'
+                              '<rule id="2" level="1"><if_sid>1</if_sid></rule></group>')
+    result = runner.invoke(app, ["inspect", str(tmp_path), "--scope"])
+    assert result.exit_code == 0
+    assert "max if_sid chain depth: 1" in result.output
+    assert "level=" not in result.output
