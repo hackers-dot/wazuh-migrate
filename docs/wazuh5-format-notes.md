@@ -539,10 +539,10 @@ So for our rows (all in `data/field_map.yaml`):
   - The format is unchanged; the `reason` says "Official table" or "Official example".
 - `data/level_map.yaml`: now the official mapping.
 - `data/product_map.yaml`: new. It is used only with `convert --auto-product`, which sets `logsource.product` when every `decoded_as` of a rule maps to one title. The rule keeps a TODO, because `logsource.product` does not filter events.
-- **Open (needs a logic change, not done in this step):**
-  1. Treat `<program_name>` as the field `process.name` instead of as a decoder tag.
-  2. Translate `<field name="integration">` values through `product_map.yaml` into `wazuh.integration.name`.
-  3. Add `wazuh.integration.name: <title>` to the detection when `decoded_as` is known, as in the official vulnerable-driver rule. Then the rule no longer sees other sources' events.
+- **Logic changes, done 2026-12-12** (`wazuh.integration.name` is in the official WCS `fields.csv`, v5.0.0-rc2 and rc3: "Name of the integration whose decoder matched the event"):
+  1. `<program_name>` is now the field `process.name` (through `field_map.yaml`), not a decoder tag.
+  2. `<field name="integration">` values are translated through `product_map.yaml` into `wazuh.integration.name` (exact value; a leading `^` / trailing `$` is ignored). An unknown value (`virustotal`, `maltiverse`) is left out with a todo.
+  3. When every path of a rule has a `decoded_as` and all of them map to one title, every selection gets `wazuh.integration.name: <title>`, as in the official vulnerable-driver rule. `--auto-product` then also sets `logsource.product`. Caveat: an integration such as `system-auth` may decode more programs than the 4.x `sshd` decoder; a path with nothing but `decoded_as` gets a todo.
 - **Open (no official source yet):**
   - Provider and channel fields.
   - `severityValue` beyond `information`.

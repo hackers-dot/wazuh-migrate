@@ -1,0 +1,178 @@
+<!--
+  Benchmark: 20 custom rules of the kind a SOC team adds on top of the Wazuh 4.x default ruleset.
+  Written by the wazuh-migrate authors (not copied from Wazuh). Parent ids are default-ruleset rules.
+  IPs use documentation ranges (RFC 5737), user names are made up.
+-->
+<group name="local,soc_custom,">
+
+  <!-- SSH: failed login from a known hostile IP -->
+  <rule id="100200" level="10">
+    <if_sid>5716</if_sid>
+    <srcip>203.0.113.50</srcip>
+    <description>SSH authentication failure from blocklisted host 203.0.113.50</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- SSH: successful interactive login as root -->
+  <rule id="100201" level="12">
+    <if_sid>5715</if_sid>
+    <user>^root$</user>
+    <description>SSH login as root succeeded</description>
+    <mitre><id>T1078.003</id></mitre>
+    <group>authentication_success,</group>
+  </rule>
+
+  <!-- SSH: successful login from outside the allowlisted admin network -->
+  <rule id="100202" level="10">
+    <if_sid>5715</if_sid>
+    <srcip negate="yes">10.20.0.0/16</srcip>
+    <description>SSH login from outside the admin network</description>
+    <mitre><id>T1021.004</id></mitre>
+  </rule>
+
+  <!-- sudo: a non-admin account ran a command as root -->
+  <rule id="100203" level="10">
+    <if_sid>5402</if_sid>
+    <user negate="yes">^opsadmin$|^backupsvc$</user>
+    <description>sudo to root by an account that is not an approved admin</description>
+    <mitre><id>T1548.003</id></mitre>
+  </rule>
+
+  <!-- su: failed attempt to switch to root -->
+  <rule id="100204" level="8">
+    <if_sid>5301</if_sid>
+    <field name="dstuser">^root$</field>
+    <description>Failed su to root</description>
+    <mitre><id>T1548</id></mitre>
+  </rule>
+
+  <!-- sudo: repeated wrong passwords from the same user (frequency) -->
+  <rule id="100205" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>5401</if_matched_sid>
+    <same_user />
+    <description>5 failed sudo attempts by the same user in 2 minutes</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- Web: known scanner user agent in the access log -->
+  <rule id="100206" level="7">
+    <if_sid>31100</if_sid>
+    <match>sqlmap|nikto|masscan|zgrab|nuclei</match>
+    <description>Web request from a vulnerability scanner user agent</description>
+    <mitre><id>T1595.002</id></mitre>
+    <group>web_scan,</group>
+  </rule>
+
+  <!-- Web: many 404 responses for the same source IP (frequency) -->
+  <rule id="100207" level="8" frequency="20" timeframe="60">
+    <if_matched_sid>31101</if_matched_sid>
+    <same_source_ip />
+    <id>^404$</id>
+    <description>20 HTTP 404 responses to one source IP in 60 seconds (content discovery)</description>
+    <mitre><id>T1595.003</id></mitre>
+  </rule>
+
+  <!-- Web: request for a sensitive file or admin path -->
+  <rule id="100208" level="9">
+    <if_sid>31100</if_sid>
+    <url>/.env|/.git/|/wp-admin|/phpmyadmin</url>
+    <description>Web request for a sensitive path</description>
+    <mitre><id>T1083</id></mitre>
+  </rule>
+
+  <!-- Sysmon: PowerShell with an encoded command -->
+  <rule id="100209" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s-(e|ec|enc|encodedcommand)\s</field>
+    <description>PowerShell started with an encoded command</description>
+    <mitre><id>T1059.001</id><id>T1027</id></mitre>
+  </rule>
+
+  <!-- Sysmon: certutil used to download or decode a file -->
+  <rule id="100210" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\certutil\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)urlcache|-decode</field>
+    <description>certutil used to download or decode a file</description>
+    <mitre><id>T1105</id><id>T1140</id></mitre>
+  </rule>
+
+  <!-- Sysmon: rundll32 started by an Office application -->
+  <rule id="100211" level="13">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|powerpnt)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\rundll32\.exe$</field>
+    <description>Office application started rundll32</description>
+    <mitre><id>T1218.011</id></mitre>
+  </rule>
+
+  <!-- Sysmon: Office application spawning a command shell -->
+  <rule id="100212" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.parentImage">\\winword.exe$|\\excel.exe$|\\outlook.exe$</field>
+    <field name="win.eventdata.image">\\cmd.exe$|\\powershell.exe$|\\wscript.exe$</field>
+    <description>Office application spawned a shell or script host</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+
+  <!-- Windows Security: failed logon for the built-in Administrator account -->
+  <rule id="100213" level="10">
+    <if_sid>60122</if_sid>
+    <field name="win.eventdata.targetUserName">^Administrator$</field>
+    <description>Failed logon for the built-in Administrator account</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <!-- Windows Security: successful RDP logon (logon type 10) -->
+  <rule id="100214" level="8">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType">^10$</field>
+    <description>Successful RDP logon (logon type 10)</description>
+    <mitre><id>T1021.001</id></mitre>
+  </rule>
+
+  <!-- Windows Security: new user account created -->
+  <rule id="100215" level="10">
+    <if_sid>60109</if_sid>
+    <field name="win.system.eventID">^4720$</field>
+    <description>New Windows user account created</description>
+    <mitre><id>T1136.001</id></mitre>
+  </rule>
+
+  <!-- Windows Security: logon failures from one source IP (frequency) -->
+  <rule id="100216" level="12" frequency="10" timeframe="120">
+    <if_matched_sid>60122</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>10 Windows logon failures from one IP in 2 minutes</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- AWS CloudTrail: console login without MFA -->
+  <rule id="100217" level="10">
+    <if_sid>80202</if_sid>
+    <field name="aws.eventName">^ConsoleLogin$</field>
+    <field name="aws.additionalEventData.MFAUsed">^No$</field>
+    <description>AWS console login without MFA</description>
+    <mitre><id>T1078.004</id></mitre>
+  </rule>
+
+  <!-- Office 365: inbox rule created or changed (mail forwarding / hiding) -->
+  <rule id="100218" level="9">
+    <if_sid>91532</if_sid>
+    <field name="office365.Operation">^New-InboxRule$|^Set-InboxRule$</field>
+    <description>Office 365 inbox rule created or changed</description>
+    <mitre><id>T1114.003</id></mitre>
+  </rule>
+
+  <!-- GitHub: repository visibility changed to public -->
+  <rule id="100219" level="12">
+    <if_sid>91100</if_sid>
+    <field name="github.action">^repo.access$</field>
+    <field name="github.visibility">^public$</field>
+    <description>GitHub repository made public</description>
+    <mitre><id>T1567.001</id></mitre>
+  </rule>
+
+</group>

@@ -32,7 +32,14 @@ NAMESPACE = uuid.UUID("6f1d3c2e-5b0a-4c47-9a63-2d7e8f0b1a54")  # fixed: ids neve
 LEVEL0 = "level 0 grouping rule; its conditions are already folded into child rules by flattening"
 FREE_TEXT = ("free-text <{}> on the raw log: Wazuh 5 does not index event.original, so it cannot "
              "be searched (notes section 5)")
-DECODER_TAGS = {"decoded_as", "program_name", "category"}
+# <program_name> is NOT a decoder tag: the official 4.x -> 5.x table maps predecoder.program_name to
+# the field process.name (https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html
+# #update-the-field-references), so it goes through data/field_map.yaml like any other field.
+DECODER_TAGS = {"decoded_as", "category"}
+# The integration that decoded the event. In the official WCS fields.csv (wazuh-indexer-plugins
+# v5.0.0-rc2 and rc3): "Name of the integration whose decoder matched the event". The official
+# vulnerable-driver rule selects Windows events with it (notes section 9.4).
+INTEGRATION = "wazuh.integration.name"
 IP = re.compile(r"[0-9A-Fa-f:.]+(/[0-9]{1,3})?")
 COMPLIANCE = re.compile(r"(gdpr|pci_dss|cmmc|nist_800_53|nist_800_171|hipaa|iso_27001|nis2|tsc|"
                         r"fedramp|gpg13|cis\w*?)_")
@@ -52,7 +59,8 @@ class Context:
     level_map: dict[int, str | None]
     product: str | None = None  # metadata.title of the user's Wazuh 5 integration
     wcs_fields: set[str] | None = None
-    product_map: dict | None = None  # data/product_map.yaml, only with --auto-product
+    product_map: dict | None = None  # data/product_map.yaml
+    auto_product: bool = False  # --auto-product: logsource.product from integration_title()
 
 
 @dataclass
@@ -100,12 +108,20 @@ def load_product_map(path: str | Path | None = None) -> dict:
     return data
 
 
-def auto_product(flat: Flattened, ctx: Context) -> str | None:
-    """The one integration title that every decoded_as of the rule maps to, or None."""
+def integration_title(flat: Flattened, ctx: Context) -> str | None:
+    """The one integration title of the rule, or None.
+
+    Only when EVERY path has a decoded_as and every decoded_as maps (data/product_map.yaml) to the
+    same title. A path without decoded_as could see events of any integration, so then None.
+    """
     rows = (ctx.product_map or {}).get("decoded_as") or {}
-    values = {s.condition.value for p in flat.paths for s in p.steps if s.condition.kind == "decoded_as"}
-    titles = {rows[v]["title"] if v in rows else None for v in values}
-    return titles.pop() if len(titles) == 1 and None not in titles else None
+    titles = set()
+    for path in flat.paths:
+        values = [s.condition.value for s in path.steps if s.condition.kind == "decoded_as"]
+        if not values or any(v not in rows for v in values):
+            return None
+        titles |= {rows[v]["title"] for v in values}
+    return titles.pop() if len(titles) == 1 else None
 
 
 def rule_uuid(source_file: str, rule_id: int) -> str:
@@ -124,7 +140,7 @@ def convert_rule(flat: Flattened, ctx: Context) -> Result:
         r.reasons.insert(0, LEVEL0)
     elif level is None:
         r.reasons.append(f"level {rule.level} has no Wazuh 5 level in the level map")
-    product = ctx.product or auto_product(flat, ctx)
+    product = ctx.product or (integration_title(flat, ctx) if ctx.auto_product else None)
     detection, used_fields = build_detection(flat, ctx, r)
     sigma = {
         "id": rule_uuid(rule.source_file, rule.id),
@@ -199,11 +215,19 @@ def build_detection(flat: Flattened, ctx: Context, r: Result) -> tuple[dict, set
     detection: dict = {}
     used: set[str] = set()
     parts = []
+    title = integration_title(flat, ctx)
+    if title:
+        used.add(INTEGRATION)
+        r.notes.append(f"decoded_as -> {INTEGRATION}: {title} in every selection, as in the official "
+                       "vulnerable-driver rule (notes section 9.4); that integration may decode more "
+                       "programs than the 4.x decoder did")
     for p, path in enumerate(flat.paths, 1):
         selections: list[dict] = [{}]
         filters: list[dict] = []
         reasons_before = len(r.reasons)
         for step in path.steps:
+            if title and step.condition.kind == "decoded_as":
+                continue  # replaced by INTEGRATION: title, added to every selection below
             item = condition_item(step, ctx, r)
             if item is None:
                 continue
@@ -213,7 +237,14 @@ def build_detection(flat: Flattened, ctx: Context, r: Result) -> tuple[dict, set
                 filters.append({key: value})
                 key, value = f"{wcs}|exists", True  # notes 8.4 item 11: the field must exist
             _put(selections, key, value)
-        names = _add_named(detection, f"selection_{p}", [s for s in selections if s])
+        selections = [s for s in selections if s]
+        if title:
+            if not selections:
+                r.todo.append(f"path {p}: only decoded_as selected these events; the rule now matches "
+                              f"every event of the '{title}' integration")
+            selections = [s if INTEGRATION in s else {INTEGRATION: title, **s} for s in selections] \
+                or [{INTEGRATION: title}]
+        names = _add_named(detection, f"selection_{p}", selections)
         filter_names = _add_named(detection, f"filter_{p}", filters)
         if not names:
             if len(r.reasons) == reasons_before:  # otherwise those reasons already explain it
@@ -251,6 +282,8 @@ def condition_item(step: Step, ctx: Context, r: Result) -> tuple[str, object, st
     if c.kind in ("match", "regex"):
         r.reasons.append(f"{label} {c.value!r}: " + FREE_TEXT.format(c.kind))
         return None
+    if c.kind == "field" and c.name == "integration":
+        return _integration_item(c, label, ctx, r)
     known = ((ctx.product_map or {}).get("decoded_as") or {}).get(c.value) if c.kind == "decoded_as" else None
     if known:
         r.todo.append(f"{label} {c.value!r}: these events come from the standard '{known['title']}' "
@@ -272,6 +305,26 @@ def condition_item(step: Step, ctx: Context, r: Result) -> tuple[str, object, st
         r.todo.append(f"{label}: negate on a missing field is only verified for <field> (notes 8.4 "
                       "item 11); an exists check was added")
     return item
+
+
+def _integration_item(c, label: str, ctx: Context, r: Result):
+    """<field name="integration">: the 4.x value translated through data/product_map.yaml.
+
+    The 5.x field is wazuh.integration.name (official table, rule.groups row), and the official
+    examples use the 5.x integration names, which differ (office365 -> o365, ms-graph -> azure).
+    An unknown value is left out with a todo, so the rule is needs_review, never silently wider.
+    """
+    rows = (ctx.product_map or {}).get("integration") or {}
+    value = c.value.strip().removeprefix("^").removesuffix("$")
+    known = rows.get(value)
+    if not known:
+        r.todo.append(f"{label} {c.value!r}: no official Wazuh 5 integration is known for this 4.x "
+                      "integration value (data/product_map.yaml); the condition was left out, so the "
+                      f"rule now sees events of every integration: add {INTEGRATION}: <name> yourself")
+        return None
+    r.notes.append(f"{label} {c.value!r} -> {INTEGRATION}: {known['title']} ({known['source']}); "
+                   "4.x matched a pattern, 5.x compares the exact name")
+    return INTEGRATION, known["title"], INTEGRATION, c.attributes.get("negate") == "yes"
 
 
 def _pattern_item(c, wcs: str, label: str, r: Result):

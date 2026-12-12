@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from wazuh_migrate.cli import app
 from wazuh_migrate.convert import (
-    CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, Context, auto_product, convert_rule,
+    CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, INTEGRATION, Context, convert_rule, integration_title,
     load_level_map, load_product_map, rule_uuid, sigma_match, write_output,
 )
 from wazuh_migrate.fieldmap import load_field_map
@@ -24,11 +24,11 @@ FIXTURE_RULESET = Path(__file__).parent / "fixtures" / "ruleset_example"
 
 
 def convert(xml: str, product: str | None = "My integration", wcs: set | None = None,
-            product_map: dict | None = None) -> dict:
+            product_map: dict | None = None, auto: bool = False) -> dict:
     """Parse rules in one group, convert all of them, return {rule id: Result}."""
     rules = parse_rules_text(f'<group name="t">{xml}</group>', "test.xml").rules
     index, _ = build_index(rules, [])
-    ctx = Context(load_field_map(), load_level_map(), product, wcs, product_map)
+    ctx = Context(load_field_map(), load_level_map(), product, wcs, product_map, auto)
     return {f.rule.id: convert_rule(f, ctx) for f in flatten_all(rules, index)}
 
 
@@ -261,25 +261,102 @@ PM = {"decoded_as": {"app": {"title": "app-int", "source": "https://x"},
                      "app2": {"title": "other-int", "source": "https://y"}}}
 
 
-def test_auto_product_from_decoded_as():
+CHILD = f'<rule id="2" level="3"><if_sid>1</if_sid>{field(IMAGE, "^1$")}<description>x</description></rule>'
+
+
+def test_known_decoded_as_becomes_integration_name_in_every_selection():
     xml = ('<rule id="1" level="0"><decoded_as>app</decoded_as></rule>'
-           f'<rule id="2" level="3"><if_sid>1</if_sid>{field(IMAGE, "^1$")}<description>x</description></rule>')
-    r = convert(xml, product=None, product_map=PM)[2]
-    assert r.sigma["logsource"] == {"product": "app-int"}
-    assert r.status == NEEDS_REVIEW and len(r.todo) == 1  # only the "events of that index" check
-    assert "standard 'app-int' integration (https://x)" in r.todo[0]
-    assert convert(xml, product="Mine", product_map=PM)[2].sigma["logsource"] == {"product": "Mine"}
+           f'<rule id="2" level="3"><if_sid>1</if_sid>{field(IMAGE, "^1$")}{field(IMAGE, "^2$")}'
+           '<description>x</description></rule>')
+    r = convert(xml, product="Mine", product_map=PM)[2]
+    assert r.status == CONVERTED, r.todo
+    assert r.sigma["detection"] == {
+        "selection_1": {INTEGRATION: "app-int", "process.executable": "1"},
+        "selection_1_2": {INTEGRATION: "app-int", "process.executable": "2"},
+        "condition": "selection_1 and selection_1_2"}
+    assert r.sigma["logsource"] == {"product": "Mine"}  # no --auto-product: product untouched
 
 
-def test_auto_product_needs_one_known_title():
+def test_auto_product_sets_logsource_product():
+    xml = '<rule id="1" level="0"><decoded_as>app</decoded_as></rule>' + CHILD
+    assert convert(xml, product=None, product_map=PM, auto=True)[2].sigma["logsource"] == {"product": "app-int"}
+    assert convert(xml, product=None, product_map=PM)[2].sigma["logsource"] == {"product": "TODO"}
+    assert convert(xml, product="Mine", product_map=PM, auto=True)[2].sigma["logsource"] == {"product": "Mine"}
+
+
+def test_only_decoded_as_matches_whole_integration_with_a_todo():
+    r = convert('<rule id="1" level="3"><decoded_as>app</decoded_as><description>x</description></rule>',
+                product_map=PM)[1]
+    assert r.sigma["detection"] == {"selection_1": {INTEGRATION: "app-int"}, "condition": "selection_1"}
+    assert r.status == NEEDS_REVIEW
+    assert r.todo == ["path 1: only decoded_as selected these events; the rule now matches every "
+                      "event of the 'app-int' integration"]
+
+
+def test_integration_title_needs_one_known_title_on_every_path():
     rules = ('<rule id="1" level="0"><decoded_as>app</decoded_as></rule>'
              '<rule id="2" level="0"><decoded_as>app2</decoded_as></rule>'
              '<rule id="3" level="0"><decoded_as>unknown</decoded_as></rule>'
+             f'<rule id="7" level="0">{field(IMAGE, "^1$")}</rule>'
              f'<rule id="4" level="3"><if_sid>1, 2</if_sid>{field(IMAGE, "^1$")}</rule>'
              f'<rule id="5" level="3"><if_sid>1, 3</if_sid>{field(IMAGE, "^1$")}</rule>'
-             f'<rule id="6" level="3">{field(IMAGE, "^1$")}</rule>')
-    r = convert(rules, product=None, product_map=PM)
-    assert [r[i].sigma["logsource"]["product"] for i in (4, 5, 6)] == ["TODO", "TODO", "TODO"]
+             f'<rule id="6" level="3">{field(IMAGE, "^1$")}</rule>'
+             f'<rule id="8" level="3"><if_sid>1, 7</if_sid>{field(IMAGE, "^1$")}</rule>')
+    r = convert(rules, product=None, product_map=PM, auto=True)
+    assert [r[i].sigma["logsource"]["product"] for i in (4, 5, 6, 8)] == ["TODO"] * 4
+    assert all(INTEGRATION not in str(r[i].sigma["detection"]) for i in (4, 5, 6, 8))
+    # rule 4: the path through rule 1 still gets the "events of that index" todo
+    assert any("standard 'app-int' integration (https://x)" in t for t in r[4].todo)
+
+
+def test_integration_title_function():
+    rules = parse_rules_text('<group name="t"><rule id="1" level="3"><decoded_as>app</decoded_as>'
+                             '</rule></group>', "t.xml").rules
+    flat = flatten_all(rules, build_index(rules, [])[0])[0]
+    assert integration_title(flat, Context({}, {}, product_map=PM)) == "app-int"
+    assert integration_title(flat, Context({}, {})) is None
+
+
+# --- program_name and the integration field (notes section 9.6) -------------------------------
+
+def test_program_name_is_the_field_process_name():
+    r = convert('<rule id="1" level="3"><program_name>^cron$</program_name><description>x</description></rule>')[1]
+    assert r.status == CONVERTED, r.todo
+    assert r.sigma["detection"]["selection_1"] == {"process.name|re|i": "^cron$"}
+
+
+PMI = {"integration": {"office365": {"title": "o365", "source": "https://z"}}}
+
+
+@pytest.mark.parametrize("value", ["office365", "^office365$"])
+def test_integration_field_is_translated(value):
+    r = convert(f'<rule id="1" level="3">{field("integration", value)}<description>x</description></rule>',
+                product_map=PMI)[1]
+    assert r.status == CONVERTED, r.todo
+    assert r.sigma["detection"]["selection_1"] == {INTEGRATION: "o365"}
+    assert any(f"-> {INTEGRATION}: o365 (https://z)" in n for n in r.notes)
+
+
+def test_negated_integration_field_becomes_a_filter():
+    r = convert(f'<rule id="1" level="3">{field("integration", "office365", " negate=\"yes\"")}'
+                f'{field(IMAGE, "^1$")}</rule>', product_map=PMI)[1]
+    assert r.sigma["detection"]["filter_1"] == {INTEGRATION: "o365"}
+    assert r.sigma["detection"]["condition"] == "selection_1 and not filter_1"
+
+
+def test_unknown_integration_value_is_needs_review():
+    r = convert(f'<rule id="1" level="3">{field("integration", "virustotal")}{field(IMAGE, "^1$")}'
+                '<description>x</description></rule>', product_map=PMI)[1]
+    assert r.status == NEEDS_REVIEW
+    assert r.todo[0].startswith("[1] <field integration> 'virustotal': no official Wazuh 5 integration")
+    assert INTEGRATION not in r.sigma["detection"]["selection_1"]
+
+
+def test_bundled_integration_rows_match_official_names():
+    rows = load_product_map()["integration"]
+    assert {k: v["title"] for k, v in rows.items()} == {
+        "aws": "aws", "gcp": "gcp", "github": "github", "office365": "o365", "ms-graph": "azure",
+        "docker": "docker"}
 
 
 # --- output -----------------------------------------------------------------------------------

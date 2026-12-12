@@ -1,6 +1,7 @@
 # 4.x event source -> the standard Wazuh 5 integration that decodes those events.
 #
-# Use: with --auto-product, a rule whose decoded_as values all map to ONE title gets that title as
+# Use: when every path of a rule has a decoded_as that maps to ONE title, the converter adds
+# wazuh.integration.name: <title> to every selection, and with --auto-product also sets it as
 # logsource.product. The docs tell you to put a custom rule for events of a built-in integration in
 # a custom integration with the same title, e.g. "The events come from the built-in system-auth
 # integration, so create the rule in a custom integration titled system-auth"
@@ -8,9 +9,8 @@
 # logsource.product must equal that integration's metadata.title (rules page).
 #
 # Only rows where an official page names the integration exactly. Evidence is in our own words;
-# docs/wazuh5-format-notes.md section 9 has the details. The "integration" rows are the values of
-# the 4.x `integration` field; they are recorded here for later, because the converter cannot yet
-# translate that field's values (see field_map.yaml, entry integration).
+# docs/wazuh5-format-notes.md section 9 has the details. The "integration" rows translate the values of
+# the 4.x `integration` field into wazuh.integration.name; an unknown value is a todo.
 
 decoded_as:
   sshd:

@@ -150,7 +150,7 @@ win.eventdata.targetUserName:
 integration:
   wcs_field: null
   confidence: none
-  reason: The 4.x integration that produced the event; in 5.x this is wazuh.integration.name (official table, rule.groups row), but the names differ (office365 -> o365, ms-graph -> azure), so values need translating first. See data/product_map.yaml.
+  reason: The 4.x integration that produced the event; in 5.x this is wazuh.integration.name (official table, rule.groups row), but the names differ (office365 -> o365, ms-graph -> azure). The converter does not use this row; it translates the value through data/product_map.yaml (integration).
   source: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
 
 win.system.computer:

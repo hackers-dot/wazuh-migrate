@@ -41,14 +41,15 @@ def convert(
         None, "--product", help="metadata.title of your Wazuh 5 integration (logsource.product)."),
     auto_product: bool = typer.Option(
         False, "--auto-product",
-        help="Without --product: take logsource.product from data/product_map.yaml (decoded_as)."),
+        help="Without --product: set logsource.product when every path's decoded_as maps to one "
+             "integration title in data/product_map.yaml."),
 ) -> None:
     """Convert the rules in INPUT_FILE to Wazuh 5 YAML. The ruleset is only used for parents."""
     custom, index = _load_with_ruleset(input_file, ruleset)
     try:
         ctx = Context(load_field_map(), load_level_map(level_map), product,
                       load_wcs_fields(wcs_fields) if wcs_fields else None,
-                      load_product_map() if auto_product else None)
+                      load_product_map(), auto_product)
     except ValueError as err:
         typer.echo(f"Error: {err}", err=True)
         raise typer.Exit(1)

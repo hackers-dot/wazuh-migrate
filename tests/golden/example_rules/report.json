@@ -7,10 +7,9 @@
     "reasons": [
       "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
     ],
-    "todo": [
-      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
-    ],
+    "todo": [],
     "notes": [
+      "decoded_as -> wazuh.integration.name: system-auth in every selection, as in the official vulnerable-driver rule (notes section 9.4); that integration may decode more programs than the 4.x decoder did",
       "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 5716",
@@ -61,10 +60,9 @@
       "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)",
       "[100103] <match> 'user backup': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
     ],
-    "todo": [
-      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
-    ],
+    "todo": [],
     "notes": [
+      "decoded_as -> wazuh.integration.name: system-auth in every selection, as in the official vulnerable-driver rule (notes section 9.4); that integration may decode more programs than the 4.x decoder did",
       "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100",
@@ -99,10 +97,9 @@
       "[5716] <match> '^Failed password': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)",
       "[100103] <match> 'user backup': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
     ],
-    "todo": [
-      "[5700] <decoded_as> 'sshd': no official Wazuh 5 integration title is known for it; choose the integration (logsource.product) whose decoders produce these events and check that it covers what this condition selected"
-    ],
+    "todo": [],
     "notes": [
+      "decoded_as -> wazuh.integration.name: system-auth in every selection, as in the official vulnerable-driver rule (notes section 9.4); that integration may decode more programs than the 4.x decoder did",
       "field srcip -> source.ip: candidate mapping (Official table (data.srcip); WCS field for the IP address of the source side.); verify with Log test (notes section 4)",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100100, 100103",
