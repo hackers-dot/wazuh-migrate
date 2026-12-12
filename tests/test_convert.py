@@ -37,6 +37,8 @@ def field(name: str, value: str, extra: str = "") -> str:
     return f'<field name="{name}"{extra}>{value}</field>'
 
 
+# Outside the f-strings: Python 3.11 allows no backslash inside an f-string's {...}.
+NEGATE = ' negate="yes"'
 IMAGE = "win.eventdata.image"
 CMD = "win.eventdata.commandLine"
 PARENT = "win.eventdata.parentImage"
@@ -101,7 +103,7 @@ def test_two_parents_give_two_selections_or():
 
 
 def test_negated_field_becomes_filter_with_exists_check():
-    r = convert(f'<rule id="1" level="3">{field(IMAGE, "^1$")}{field(PARENT, "^2$", " negate=\"yes\"")}'
+    r = convert(f'<rule id="1" level="3">{field(IMAGE, "^1$")}{field(PARENT, "^2$", NEGATE)}'
                 '<description>x</description></rule>')[1]
     assert r.sigma["detection"] == {
         "selection_1": {"process.executable": "1", "process.parent.executable|exists": True},
@@ -229,7 +231,7 @@ def test_metadata_mitre_groups_notes():
 
 
 def test_wcs_fields_check():
-    xml = (f'<rule id="1" level="3">{field(IMAGE, "^1$")}{field(PARENT, "^2$", " negate=\"yes\"")}'
+    xml = (f'<rule id="1" level="3">{field(IMAGE, "^1$")}{field(PARENT, "^2$", NEGATE)}'
            '<description>x</description></rule>')
     assert convert(xml, wcs={"process.executable", "process.parent.executable"})[1].status == CONVERTED
     r = convert(xml, wcs={"process.executable"})[1]
@@ -373,7 +375,7 @@ def test_integration_field_is_translated(value):
 
 
 def test_negated_integration_field_becomes_a_filter():
-    r = convert(f'<rule id="1" level="3">{field("integration", "office365", " negate=\"yes\"")}'
+    r = convert(f'<rule id="1" level="3">{field("integration", "office365", NEGATE)}'
                 f'{field(IMAGE, "^1$")}</rule>', product_map=PMI)[1]
     assert r.sigma["detection"]["filter_1"] == {INTEGRATION: "o365"}
     assert r.sigma["detection"]["condition"] == "selection_1 and not filter_1"
