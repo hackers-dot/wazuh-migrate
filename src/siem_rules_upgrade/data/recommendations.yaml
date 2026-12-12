@@ -91,7 +91,7 @@
 - id: if_group_parent
   kind: blocking
   match: '^if_group parent not supported yet'
-  explanation: The rule (or a parent) depends on any rule of a group; wazuh-migrate cannot copy those conditions in yet.
+  explanation: The rule (or a parent) depends on any rule of a group; siem-rules-upgrade cannot copy those conditions in yet.
   action: Wazuh 5 has no parent rules, so the rule must carry the needed conditions itself. Rewrite it with if_sid of the right parent, or write the conditions by hand.
   doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html
   live_check: false
@@ -154,7 +154,7 @@
 - id: unhandled_construct
   kind: blocking
   match: 'not handled yet|not converted yet|^stray text'
-  explanation: wazuh-migrate does not handle this 4.x tag, attribute or option yet.
+  explanation: siem-rules-upgrade does not handle this 4.x tag, attribute or option yet.
   action: Convert this part by hand and test the result with Log test.
   doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
   live_check: true
@@ -165,7 +165,7 @@
 - id: set_product
   kind: todo
   match: '^logsource\.product: set it'
-  explanation: The rule must be stored in a Wazuh 5 integration, and wazuh-migrate does not know which one.
+  explanation: The rule must be stored in a Wazuh 5 integration, and siem-rules-upgrade does not know which one.
   action: Create a custom integration (official examples use the title of the source integration, such as system-auth) and pass its title with --product.
   doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
   live_check: true

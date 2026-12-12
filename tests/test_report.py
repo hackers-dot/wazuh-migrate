@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from wazuh_migrate.cli import app
-from wazuh_migrate.convert import Context, convert_rule, load_level_map, load_product_map
-from wazuh_migrate.fieldmap import load_field_map
-from wazuh_migrate.flatten import build_index, flatten_all
-from wazuh_migrate.parser import parse_rules_text
-from wazuh_migrate.report import (
+from siem_rules_upgrade.cli import app
+from siem_rules_upgrade.convert import Context, convert_rule, load_level_map, load_product_map
+from siem_rules_upgrade.fieldmap import load_field_map
+from siem_rules_upgrade.flatten import build_index, flatten_all
+from siem_rules_upgrade.parser import parse_rules_text
+from siem_rules_upgrade.report import (
     UNCLASSIFIED, load_recommendations, reason_core, recommend, render_html, work_estimate,
 )
 
@@ -100,10 +100,10 @@ def test_recommendation_docs_are_official_pages():
     assert all(r["doc"] is None or r["doc"].startswith("https://documentation.wazuh.com/") for r in RECS)
 
 
-@pytest.mark.skipif(not os.environ.get("WAZUH_MIGRATE_RULESET"), reason="set WAZUH_MIGRATE_RULESET")
+@pytest.mark.skipif(not os.environ.get("SIEM_RULES_UPGRADE_RULESET"), reason="set SIEM_RULES_UPGRADE_RULESET")
 def test_every_reason_of_a_real_ruleset_is_classified(tmp_path):
     """Optional: convert your whole 4.x ruleset and classify every reason (never copied here)."""
-    ruleset = os.environ["WAZUH_MIGRATE_RULESET"]
+    ruleset = os.environ["SIEM_RULES_UPGRADE_RULESET"]
     result = CliRunner().invoke(app, ["convert", ruleset, "--ruleset", ruleset, "--out", str(tmp_path)])
     report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
     texts = [t for e in report for t in e["reasons"] + e["todo"]]
@@ -165,6 +165,7 @@ def test_html_has_no_external_resources_and_only_doc_links():
 def test_html_contents():
     html = render_html(convert_corpus(EVIL + CORPUS), RECS, MITRE)
     assert "Nothing was sent anywhere" in html
+    assert "not affiliated with or endorsed by Wazuh, Inc." in html
     assert 'id="rule-40"' in html and 'id="rule-29"' in html
     assert "Work estimate" in html and 'id=q type=search' in html
     assert "[22] srcip = 1.1.1.1" in html  # flattened conditions show the rule they came from

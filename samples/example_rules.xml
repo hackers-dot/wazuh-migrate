@@ -1,4 +1,4 @@
-<!-- Example Wazuh 4.x custom rules written for wazuh-migrate tests. -->
+<!-- Example Wazuh 4.x custom rules written for siem-rules-upgrade tests. -->
 <!-- These are original rules, not copied from the Wazuh default ruleset. -->
 
 <group name="example,ssh,">

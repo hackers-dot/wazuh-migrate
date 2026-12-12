@@ -8,8 +8,8 @@ https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/r
 from collections import Counter
 from dataclasses import dataclass, field
 
-from wazuh_migrate.models import BLOCKING, Condition, Rule, Unsupported
-from wazuh_migrate.scope import DEFAULT_REGEX_TYPE
+from siem_rules_upgrade.models import BLOCKING, Condition, Rule, Unsupported
+from siem_rules_upgrade.scope import DEFAULT_REGEX_TYPE
 
 MAX_PATHS = 64
 

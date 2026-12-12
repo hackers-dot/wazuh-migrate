@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from wazuh_migrate.models import Rule
+from siem_rules_upgrade.models import Rule
 
 # Default `type` of each tag that accepts one, from the attribute tables of the 4.x rules page:
 # https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html

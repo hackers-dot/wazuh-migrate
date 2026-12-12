@@ -13,9 +13,9 @@ from pathlib import Path
 
 import yaml
 
-from wazuh_migrate import __version__
-from wazuh_migrate.convert import CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Result, to_yaml
-from wazuh_migrate.flatten import format_flattened
+from siem_rules_upgrade import __version__
+from siem_rules_upgrade.convert import CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Result, to_yaml
+from siem_rules_upgrade.flatten import format_flattened
 
 KINDS = {"blocking", "todo"}
 EVIDENCE = {"documented", "needs verification"}
@@ -31,7 +31,7 @@ UNCLASSIFIED = {"id": "unclassified", "kind": "?", "explanation": "No recommenda
 def load_recommendations(path: str | Path | None = None) -> list[dict]:
     """Load data/recommendations.yaml (or path), check every entry, compile its regex."""
     text = Path(path).read_text(encoding="utf-8") if path else (
-        files("wazuh_migrate") / "data" / "recommendations.yaml").read_text(encoding="utf-8")
+        files("siem_rules_upgrade") / "data" / "recommendations.yaml").read_text(encoding="utf-8")
     recs = yaml.safe_load(text) or []
     for rec in recs:
         problem = _rec_problem(rec)
@@ -184,23 +184,24 @@ def rule_html(r: Result, recs: list[dict]) -> str:
 
 def render_html(results: list[Result], recs: list[dict], mitre: dict | None = None) -> str:
     """The whole report as one self-contained HTML string."""
-    attribution = ""
+    footer = (f"<p>Made with siem-rules-upgrade {escape(__version__)}, an unofficial tool for Wazuh. "
+              "Not affiliated with or endorsed by Wazuh, Inc.</p>")
     if mitre and any(r.rule.mitre_ids for r in results):
-        attribution = (f"<footer class=muted><p>MITRE ATT&amp;CK® {escape(mitre['attack_version'])} "
-                       f"names and tactics. {escape(mitre['attribution'])}</p>"
-                       f"<p>{escape(mitre['license'])}</p></footer>")
+        footer += (f"<p>MITRE ATT&amp;CK® {escape(mitre['attack_version'])} names and tactics. "
+                   f"{escape(mitre['attribution'])}</p><p>{escape(mitre['license'])}</p>")
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"<title>Wazuh 5 migration readiness</title><style>{CSS}</style></head><body>"
-            "<h1>Wazuh 5 migration readiness</h1>"
-            f"<p class=local>Generated locally by wazuh-migrate {escape(__version__)}. Nothing was sent "
-            "anywhere: this file loads no external scripts, styles or fonts.</p>"
+            f"<title>Wazuh 5 readiness report - siem-rules-upgrade</title><style>{CSS}</style></head><body>"
+            "<h1>Wazuh 5 readiness report</h1>"
+            f"<p class=local>Generated locally by siem-rules-upgrade {escape(__version__)}. Nothing was sent "
+            "anywhere: this file loads no external scripts, styles or fonts. siem-rules-upgrade is a community "
+            "project, not affiliated with or endorsed by Wazuh, Inc.</p>"
             + summary_html(results, recs)
             + "<h2>Rules</h2><p><input id=q type=search placeholder='Filter by rule id or any text' "
             f"aria-label='Filter rules'> <span id=count class=muted>{len(results)} of {len(results)} "
             "rules shown</span></p>"
             + "".join(rule_html(r, recs) for r in results)
-            + attribution + f"<script>{SCRIPT}</script></body></html>\n")
+            + f"<footer class=muted>{footer}</footer><script>{SCRIPT}</script></body></html>\n")
 
 
 def write_html(results: list[Result], out: Path, recs: list[dict], mitre: dict | None = None) -> Path:

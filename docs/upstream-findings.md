@@ -1,6 +1,6 @@
 # Findings in Wazuh itself
 
-Problems in Wazuh's own ruleset and documentation that we found while building wazuh-migrate.
+Problems in Wazuh's own ruleset and documentation that we found while building siem-rules-upgrade.
 Each has evidence that anyone can re-check. Checked on 2026-12-11.
 
 Versions used:
@@ -19,7 +19,7 @@ Reported upstream: **PR https://github.com/wazuh/wazuh/pull/42382** ("Fix typos 
 | 232 | Rule 99835 matches `aws.finding.ProductName` = `Health`, but its description is "AWS Security Hub - Amazon Inspector findings." (copied from rule 99834, which matches `Inspector`) | Alerts for AWS Health findings show the wrong product name |
 | 429 | Rule 99854 description has a double space: "AWS Security Hub -  Amazon Redshift…" | Cosmetic |
 | 479 | Rule 99859 lists `nist_800_53_AC.6` twice in `<group>` | Duplicate compliance tag |
-| 490 | A stray `,` before the closing `</group>` (`,</group>`) | The file is not valid for strict XML parsers. Wazuh's own reader tolerates it; wazuh-migrate reports it as the warning "stray text ',' ignored" |
+| 490 | A stray `,` before the closing `</group>` (`,</group>`) | The file is not valid for strict XML parsers. Wazuh's own reader tolerates it; siem-rules-upgrade reports it as the warning "stray text ',' ignored" |
 
 **Note on the PR itself:** the PR description says rule 99835 becomes "AWS Security Hub - **AWS** Health findings.", but the PR's diff writes "AWS Security Hub - **Amazon** Health findings." The AWS service is called "AWS Health", so the diff probably needs to match the description.
 
@@ -34,7 +34,7 @@ Reported upstream: **PR https://github.com/wazuh/wazuh/pull/42382** ("Fix typos 
   <if_sid>91820, 91821</if_sid>
 ```
 
-`if_sid` with several ids means "either parent" (4.x rules page, `if_sid`: "The rule 100110 is triggered when either of the parent rules has matched"). The branch "91821 is its own parent" can never be the first match, so it is dead at best, and a cycle for any tool that walks the rule tree. `wazuh-migrate flatten` reports it as `ERROR if_sid cycle: 91821 -> 91821` and keeps only the 91820 branch. The second id was probably meant to be a different rule.
+`if_sid` with several ids means "either parent" (4.x rules page, `if_sid`: "The rule 100110 is triggered when either of the parent rules has matched"). The branch "91821 is its own parent" can never be the first match, so it is dead at best, and a cycle for any tool that walks the rule tree. `siem-rules-upgrade flatten` reports it as `ERROR if_sid cycle: 91821 -> 91821` and keeps only the 91820 branch. The second id was probably meant to be a different rule.
 
 ## 3. 4.x regex docs: "there is no syntax to match a literal … plus" is not what 4.14.11 does
 

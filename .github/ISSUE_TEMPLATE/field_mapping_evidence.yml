@@ -1,0 +1,60 @@
+name: Field mapping evidence
+description: Propose or correct a 4.x field -> Wazuh 5 (WCS) field mapping, with an official source.
+labels: [field-mapping]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every row in `data/field_map.yaml` must cite an **official** source (documentation.wazuh.com,
+        or a tagged file in a github.com/wazuh repository). See CONTRIBUTING.md.
+        Please do not paste Wazuh's rule files or the whole fields.csv; a link and a short quote are enough.
+  - type: input
+    id: field4
+    attributes:
+      label: Wazuh 4.x field
+      placeholder: win.eventdata.logonType
+    validations:
+      required: true
+  - type: input
+    id: wcs
+    attributes:
+      label: Proposed WCS field (or "none")
+      placeholder: wcs.field.name
+    validations:
+      required: true
+  - type: dropdown
+    id: confidence
+    attributes:
+      label: Confidence
+      options:
+        - candidate (one field, official source shows it)
+        - ambiguous (several possible fields)
+        - none (evidence that no field exists)
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official source (https link)
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: What the source shows
+      description: A short quote or description, with the Wazuh version of the page.
+    validations:
+      required: true
+  - type: textarea
+    id: logtest
+    attributes:
+      label: Wazuh 5 Log test output (optional, very welcome)
+      description: Remove hostnames, IPs and user names.
+      render: json
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The WCS field exists in the official fields.csv (`siem-rules-upgrade check-fields`).
+          required: true

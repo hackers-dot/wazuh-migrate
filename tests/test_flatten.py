@@ -1,11 +1,11 @@
 """Tests for if_sid flattening. All fixture rules are written by us (no Wazuh files)."""
 
-from wazuh_migrate.flatten import (
+from siem_rules_upgrade.flatten import (
     MAX_PATHS, Step, build_index, find_chains, flatten_all, flatten_summary, format_flattened,
     format_step,
 )
-from wazuh_migrate.models import BLOCKING, Condition, Unsupported
-from wazuh_migrate.parser import parse_rules_text
+from siem_rules_upgrade.models import BLOCKING, Condition, Unsupported
+from siem_rules_upgrade.parser import parse_rules_text
 
 
 def flat(xml: str, limit: int = MAX_PATHS) -> dict:

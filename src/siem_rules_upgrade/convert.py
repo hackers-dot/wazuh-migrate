@@ -20,10 +20,10 @@ from pathlib import Path
 
 import yaml
 
-from wazuh_migrate.fieldmap import FieldMapping
-from wazuh_migrate.flatten import Flattened, Step
-from wazuh_migrate.models import BLOCKING, Rule
-from wazuh_migrate.patterns import BLOCKING as PATTERN_BLOCKING, Translation, escape_pcre, translate_condition
+from siem_rules_upgrade.fieldmap import FieldMapping
+from siem_rules_upgrade.flatten import Flattened, Step
+from siem_rules_upgrade.models import BLOCKING, Rule
+from siem_rules_upgrade.patterns import BLOCKING as PATTERN_BLOCKING, Translation, escape_pcre, translate_condition
 
 CONVERTED, NEEDS_REVIEW, NOT_CONVERTED = "converted", "needs_review", "not_converted"
 WAZUH5_LEVELS = ("informational", "low", "medium", "high", "critical")  # rules page, "level"
@@ -86,7 +86,7 @@ class Result:
 def load_level_map(path: str | Path | None = None) -> dict[int, str | None]:
     """Load the 4.x -> Wazuh 5 level map (the bundled one by default). Raises ValueError if bad."""
     text = Path(path).read_text(encoding="utf-8") if path else (
-        files("wazuh_migrate") / "data" / "level_map.yaml").read_text(encoding="utf-8")
+        files("siem_rules_upgrade") / "data" / "level_map.yaml").read_text(encoding="utf-8")
     data = yaml.safe_load(text) or {}
     if not isinstance(data, dict) or set(data) != set(range(17)):
         raise ValueError("level map must have exactly the keys 0 to 16")
@@ -99,7 +99,7 @@ def load_level_map(path: str | Path | None = None) -> dict[int, str | None]:
 def load_product_map(path: str | Path | None = None) -> dict:
     """Load data/product_map.yaml: {"decoded_as"|"integration": {4.x value: entry}}. ValueError if bad."""
     text = Path(path).read_text(encoding="utf-8") if path else (
-        files("wazuh_migrate") / "data" / "product_map.yaml").read_text(encoding="utf-8")
+        files("siem_rules_upgrade") / "data" / "product_map.yaml").read_text(encoding="utf-8")
     data = yaml.safe_load(text) or {}
     if not isinstance(data, dict) or not set(data) <= {"decoded_as", "integration"}:
         raise ValueError("product map: top-level keys must be decoded_as and/or integration")
@@ -128,7 +128,7 @@ def integration_title(flat: Flattened, ctx: Context) -> str | None:
 
 def load_mitre() -> dict:
     """The bundled MITRE ATT&CK lookup (data/mitre_attack.json): techniques, tactics, version."""
-    return json.loads((files("wazuh_migrate") / "data" / "mitre_attack.json").read_text(encoding="utf-8"))
+    return json.loads((files("siem_rules_upgrade") / "data" / "mitre_attack.json").read_text(encoding="utf-8"))
 
 
 def rule_uuid(source_file: str, rule_id: int) -> str:
@@ -155,7 +155,7 @@ def convert_rule(flat: Flattened, ctx: Context) -> Result:
         "level": level,
         "logsource": {"product": product or "TODO"},
         "metadata": {"title": rule.description.strip() or "TODO",
-                     "description": f"Converted from Wazuh 4.x rule {rule.id} by wazuh-migrate"},
+                     "description": f"Converted from Wazuh 4.x rule {rule.id} by siem-rules-upgrade"},
     }
     sigma.update(mitre_block(rule, r, ctx.mitre))
     sigma["detection"] = detection

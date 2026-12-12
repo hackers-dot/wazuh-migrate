@@ -1,8 +1,8 @@
-"""Tests for the wazuh-migrate CLI."""
+"""Tests for the siem-rules-upgrade CLI."""
 
 from typer.testing import CliRunner
 
-from wazuh_migrate.cli import app
+from siem_rules_upgrade.cli import app
 
 runner = CliRunner()
 
@@ -63,7 +63,7 @@ def test_inspect_summary(tmp_path):
 
 
 def test_check_fields_ok_and_missing(tmp_path):
-    from wazuh_migrate.fieldmap import load_field_map
+    from siem_rules_upgrade.fieldmap import load_field_map
     names = {n for m in load_field_map().values() for n in m.wcs_names()}
     header = "ECS_Version,Indexed,Field_Set,Field,Type,Level,Normalization,Example,Description\n"
     full = tmp_path / "full.csv"

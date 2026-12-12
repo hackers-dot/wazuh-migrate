@@ -1,0 +1,7 @@
+# Extra files for the sdist, so pytest runs from it. Only files written for this project:
+# Never add Wazuh files (GPL) here.
+graft tests/fixtures
+graft tests/golden
+include samples/example_rules.xml
+graft samples/benchmark
+global-exclude __pycache__ *.py[cod]

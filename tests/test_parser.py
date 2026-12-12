@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from wazuh_migrate.cli import summary_line
-from wazuh_migrate.models import BLOCKING, NOTE, Unsupported
-from wazuh_migrate.parser import (
+from siem_rules_upgrade.cli import summary_line
+from siem_rules_upgrade.models import BLOCKING, NOTE, Unsupported
+from siem_rules_upgrade.parser import (
     escape_stray_lt, keep_entities_literal, parse_path, parse_rules_file, parse_rules_text, split_list,
     stray_texts, substitute_variables,
 )

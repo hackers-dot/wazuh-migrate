@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from wazuh_migrate.patterns import (
+from siem_rules_upgrade.patterns import (
     BLOCKING, MODIFIER, REGEX, pattern_report, translate, translate_condition,
 )
 

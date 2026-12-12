@@ -8,15 +8,15 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from wazuh_migrate.cli import app
-from wazuh_migrate.convert import (
+from siem_rules_upgrade.cli import app
+from siem_rules_upgrade.convert import (
     CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, INTEGRATION, Context, convert_rule, integration_title,
     load_level_map, load_mitre, load_product_map, rule_uuid, sigma_match, write_output,
 )
-from wazuh_migrate.fieldmap import load_field_map
-from wazuh_migrate.flatten import build_index, flatten_all
-from wazuh_migrate.parser import parse_rules_text
-from wazuh_migrate.patterns import translate
+from siem_rules_upgrade.fieldmap import load_field_map
+from siem_rules_upgrade.flatten import build_index, flatten_all
+from siem_rules_upgrade.parser import parse_rules_text
+from siem_rules_upgrade.patterns import translate
 
 ROOT = Path(__file__).parent.parent
 GOLDEN = Path(__file__).parent / "golden" / "example_rules"
@@ -218,7 +218,7 @@ def test_metadata_mitre_groups_notes():
                 '<mitre><id>T1059.004</id><id>T1105</id></mitre><group>pci_dss_10.2.4,custom,</group>'
                 '</rule><rule id="8" level="3"><srcip>1.1.1.1</srcip></rule>')[7]
     assert r.sigma["metadata"] == {"title": "t $(srcip)",
-                                   "description": "Converted from Wazuh 4.x rule 7 by wazuh-migrate"}
+                                   "description": "Converted from Wazuh 4.x rule 7 by siem-rules-upgrade"}
     assert r.sigma["mitre"]["technique"] == {"id": ["T1059", "T1105"], "name": ["TODO", "TODO"]}
     assert any(t.startswith("mitre: not in the bundled ATT&CK data") for t in r.todo)
     assert any(t.startswith("metadata.title: replace each $(field)") for t in r.todo)
@@ -409,9 +409,9 @@ def test_write_output_removes_stale_yaml(tmp_path):
 def test_golden_example_rules(tmp_path):
     """samples/example_rules.xml against our fixture ruleset must give exactly tests/golden/.
 
-    To accept a deliberate change: set WAZUH_MIGRATE_UPDATE_GOLDEN=1 and run this test once.
+    To accept a deliberate change: set SIEM_RULES_UPGRADE_UPDATE_GOLDEN=1 and run this test once.
     """
-    out = GOLDEN if os.environ.get("WAZUH_MIGRATE_UPDATE_GOLDEN") else tmp_path
+    out = GOLDEN if os.environ.get("SIEM_RULES_UPGRADE_UPDATE_GOLDEN") else tmp_path
     result = CliRunner().invoke(app, [
         "convert", str(ROOT / "samples" / "example_rules.xml"), "--ruleset", str(FIXTURE_RULESET),
         "--out", str(out), "--product", "Example integration"])

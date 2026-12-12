@@ -1,7 +1,7 @@
 """Tests for the scope analysis."""
 
-from wazuh_migrate.models import Condition, Rule
-from wazuh_migrate.scope import (
+from siem_rules_upgrade.models import Condition, Rule
+from siem_rules_upgrade.scope import (
     DECODER_ONLY, FIELD_ONLY, FREE_TEXT_ONLY, MIXED, NO_CONDITIONS, STATIC_ONLY,
     classify, parent_depths, regex_types, scope_lines,
 )

@@ -1,4 +1,4 @@
-# wazuh-migrate
+# siem-rules-upgrade
 Goal: a CLI that converts Wazuh 4.x XML custom rules into Wazuh 5.x Sigma-format rules (WCS field names).
 
 Rules for working in this repo:

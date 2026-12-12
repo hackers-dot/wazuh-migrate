@@ -1,4 +1,4 @@
-"""Build src/wazuh_migrate/data/mitre_attack.json from MITRE's official ATT&CK STIX data.
+"""Build src/siem_rules_upgrade/data/mitre_attack.json from MITRE's official ATT&CK STIX data.
 
 Usage (run by a maintainer, never by the converter; the converter only reads the small JSON):
     python tools/update_mitre.py                 # download the latest Enterprise ATT&CK bundle
@@ -21,7 +21,7 @@ from pathlib import Path
 BUNDLE_URL = ("https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/"
               "enterprise-attack/enterprise-attack.json")
 LICENSE_URL = "https://github.com/mitre-attack/attack-stix-data/blob/master/LICENSE.txt"
-OUT = Path(__file__).resolve().parent.parent / "src" / "wazuh_migrate" / "data" / "mitre_attack.json"
+OUT = Path(__file__).resolve().parent.parent / "src" / "siem_rules_upgrade" / "data" / "mitre_attack.json"
 LICENSE = ("The MITRE Corporation (MITRE) hereby grants you a non-exclusive, royalty-free license to "
            "use ATT&CK® for research, development, and commercial purposes. Any copy you make for "
            "such purposes is authorized provided that you reproduce MITRE's copyright designation "

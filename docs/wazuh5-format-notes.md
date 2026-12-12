@@ -279,6 +279,8 @@ Source: [4.x regex page](https://documentation.wazuh.com/current/user-manual/rul
 
 ## 6. Correlation (frequency / timeframe)
 
+- **Custom XML rules are not migrated:** "You can't migrate custom Wazuh 4.x rules and decoders in XML format to Wazuh 5.x. Recreate the required detection content using the Wazuh 5.x content management." ([migration page](https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html), read 2026-12-12)
+
 - "Wazuh 5.x doesn't support frequency rules, such as the Wazuh 4.x rule 5712 for SSH brute force." ([migration page](https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html))
 - **No `if_sid`:** "Wazuh 5.x rules also have no if_sid, so an event produces a finding for every rule it matches." (same page)
 - **Official alternative:** "To alert on repeated events, create an Alerting monitor that counts the findings." (same page)

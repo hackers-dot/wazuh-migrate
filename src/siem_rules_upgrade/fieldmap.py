@@ -29,7 +29,7 @@ class FieldMapping:
 def load_field_map(path: str | Path | None = None) -> dict[str, FieldMapping]:
     """Load the field map (the bundled one by default). Raises ValueError on a bad entry."""
     text = Path(path).read_text(encoding="utf-8") if path else (
-        files("wazuh_migrate") / "data" / "field_map.yaml"
+        files("siem_rules_upgrade") / "data" / "field_map.yaml"
     ).read_text(encoding="utf-8")
     data = yaml.safe_load(text) or {}
     return {name: _to_mapping(name, entry) for name, entry in data.items()}

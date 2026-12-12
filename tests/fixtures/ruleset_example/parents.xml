@@ -1,4 +1,4 @@
-<!-- Parent rules for the golden test of samples/example_rules.xml. Written for wazuh-migrate:
+<!-- Parent rules for the golden test of samples/example_rules.xml. Written for siem-rules-upgrade:
      the ids match the ones the examples refer to, the content is our own (not Wazuh's). -->
 <group name="fixture,">
   <rule id="5700" level="0">

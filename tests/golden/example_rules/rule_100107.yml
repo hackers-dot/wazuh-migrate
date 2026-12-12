@@ -5,7 +5,7 @@ logsource:
   product: Example integration
 metadata:
   title: certutil download not started from Explorer.
-  description: Converted from Wazuh 4.x rule 100107 by wazuh-migrate
+  description: Converted from Wazuh 4.x rule 100107 by siem-rules-upgrade
 mitre:
   tactic:
     id:

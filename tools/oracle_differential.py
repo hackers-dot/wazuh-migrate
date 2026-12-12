@@ -17,8 +17,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from logtest_oracle import INCONCLUSIVE, MATCH, Experiment, run_experiments  # noqa: E402
 
-from wazuh_migrate.parser import parse_path
-from wazuh_migrate.patterns import (
+from siem_rules_upgrade.parser import parse_path
+from siem_rules_upgrade.patterns import (
     MODIFIER, OS_REGEX_CLASSES, REGEX, check_alternative, split_alternatives, tokenize_os_regex,
     tokenize_osmatch, translate_condition,
 )

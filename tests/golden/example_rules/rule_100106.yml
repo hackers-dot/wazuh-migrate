@@ -5,7 +5,7 @@ logsource:
   product: Example integration
 metadata:
   title: certutil used to download a file.
-  description: Converted from Wazuh 4.x rule 100106 by wazuh-migrate
+  description: Converted from Wazuh 4.x rule 100106 by siem-rules-upgrade
 detection:
   selection_1:
     process.executable|re|i: certutil\.exe$

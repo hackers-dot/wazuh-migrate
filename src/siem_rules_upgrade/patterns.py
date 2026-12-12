@@ -311,7 +311,7 @@ def _to_pcre(alt: list[Token]) -> str:
 
 def translate_condition(kind: str, attributes: dict[str, str], value: str) -> Translation:
     """Translate one parsed rule condition, using its type= or the 4.x default for its tag."""
-    from wazuh_migrate.scope import DEFAULT_REGEX_TYPE  # local: scope is a reporting module
+    from siem_rules_upgrade.scope import DEFAULT_REGEX_TYPE  # local: scope is a reporting module
 
     pattern_type = attributes.get("type") or DEFAULT_REGEX_TYPE.get(kind)
     return translate(pattern_type, value, attributes.get("negate") == "yes")

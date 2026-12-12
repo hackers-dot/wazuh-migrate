@@ -1,21 +1,47 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wazuh-migrate"
-version = "0.0.1"
-description = "Convert Wazuh 4.x XML custom rules into Wazuh 5.x Sigma-format rules."
+name = "siem-rules-upgrade"
+version = "0.1.0"
+description = "Upgrade Wazuh 4.x XML custom rules to Wazuh 5.x YAML (unofficial tool for Wazuh)"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["typer", "pyyaml"]
+# TODO(maintainer): put your name (and optionally email) here before the first upload.
+authors = [{ name = "Anant Kumar", email = "iaminfinite03@gmail.com" }]
+dependencies = ["typer>=0.29", "pyyaml>=6.0"]
+keywords = ["wazuh", "siem", "sigma", "detection-rules", "migration", "soc", "security"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Topic :: System :: Monitoring",
+]
 
 [project.optional-dependencies]
 dev = ["pytest"]
 
+[project.urls]
+Homepage = "https://github.com/hackers-dot/siem-rules-upgrade"
+Repository = "https://github.com/hackers-dot/siem-rules-upgrade"
+Issues = "https://github.com/hackers-dot/siem-rules-upgrade/issues"
+Changelog = "https://github.com/hackers-dot/siem-rules-upgrade/blob/main/CHANGELOG.md"
+
 [tool.setuptools.package-data]
-wazuh_migrate = ["data/*.yaml", "data/*.json"]
+# Every file in data/ ships with the package (check: unzip -l dist/*.whl).
+siem_rules_upgrade = ["data/*"]
 
 [project.scripts]
-wazuh-migrate = "wazuh_migrate.cli:app"
+siem-rules-upgrade = "siem_rules_upgrade.cli:app"

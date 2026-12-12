@@ -1,4 +1,4 @@
-"""Command-line interface for wazuh-migrate."""
+"""Command-line interface for siem-rules-upgrade."""
 
 from collections import Counter
 from pathlib import Path
@@ -6,19 +6,22 @@ from typing import Optional
 
 import typer
 
-from wazuh_migrate.convert import (
+from siem_rules_upgrade.convert import (
     CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, load_mitre,
     load_product_map, write_output,
 )
-from wazuh_migrate.report import load_recommendations, write_html
-from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
-from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
-from wazuh_migrate.flatten import build_index, flatten_all, flatten_summary, format_flattened
-from wazuh_migrate.parser import parse_path
-from wazuh_migrate.patterns import pattern_report
-from wazuh_migrate.scope import DEFAULT_REGEX_TYPE, scope_lines
+from siem_rules_upgrade.report import load_recommendations, write_html
+from siem_rules_upgrade.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
+from siem_rules_upgrade.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
+from siem_rules_upgrade.flatten import build_index, flatten_all, flatten_summary, format_flattened
+from siem_rules_upgrade.parser import parse_path
+from siem_rules_upgrade.patterns import pattern_report
+from siem_rules_upgrade.scope import DEFAULT_REGEX_TYPE, scope_lines
 
-app = typer.Typer(help="Convert Wazuh 4.x XML rules to Wazuh 5.x Sigma-format rules.")
+DISCLAIMER = "Community project, not affiliated with or endorsed by Wazuh, Inc."
+app = typer.Typer(help="siem-rules-upgrade: upgrade Wazuh 4.x custom rules to Wazuh 5 YAML (unofficial "
+                       "tool for Wazuh). Explains what will break and writes YAML only where it is "
+                       "provably safe. " + DISCLAIMER)
 
 
 RULESET_HELP = "Wazuh 4.x rules folder with the parent rules, e.g. a copy of /var/ossec/ruleset/rules."

@@ -4,7 +4,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from wazuh_migrate.models import (
+from siem_rules_upgrade.models import (
     BLOCKING, NOTE, Condition, ParseIssue, ParseResult, Rule, Unsupported,
 )
 
@@ -95,7 +95,7 @@ def wrap(text: str) -> str:
 
     No newline is added, so line numbers in error messages match the real file.
     """
-    return f"<wazuh_migrate_root>{XML_DECLARATION.sub('', text)}</wazuh_migrate_root>"
+    return f"<siem_rules_upgrade_root>{XML_DECLARATION.sub('', text)}</siem_rules_upgrade_root>"
 
 
 def keep_entities_literal(text: str) -> str:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
+from siem_rules_upgrade.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
 
 CSV_HEADER = "ECS_Version,Indexed,Field_Set,Field,Type,Level,Normalization,Example,Description\n"
 

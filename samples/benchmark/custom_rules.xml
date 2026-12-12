@@ -1,6 +1,6 @@
 <!--
   Benchmark: 20 custom rules of the kind a SOC team adds on top of the Wazuh 4.x default ruleset.
-  Written by the wazuh-migrate authors (not copied from Wazuh). Parent ids are default-ruleset rules.
+  Written by the siem-rules-upgrade authors (not copied from Wazuh). Parent ids are default-ruleset rules.
   IPs use documentation ranges (RFC 5737), user names are made up.
 -->
 <group name="local,soc_custom,">
