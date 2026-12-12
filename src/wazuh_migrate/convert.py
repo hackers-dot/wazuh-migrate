@@ -61,6 +61,7 @@ class Context:
     wcs_fields: set[str] | None = None
     product_map: dict | None = None  # data/product_map.yaml
     auto_product: bool = False  # --auto-product: logsource.product from integration_title()
+    mitre: dict | None = None  # data/mitre_attack.json (MITRE ATT&CK, built by tools/update_mitre.py)
 
 
 @dataclass
@@ -73,6 +74,7 @@ class Result:
     todo: list[str] = field(default_factory=list)  # a human must act: needs_review
     notes: list[str] = field(default_factory=list)  # information only
     sigma: dict | None = None
+    flat: Flattened | None = None  # for the HTML report: the conditions and where they came from
 
     def report_entry(self, yaml_file: str | None) -> dict:
         """The rule's entry in report.json."""
@@ -124,6 +126,11 @@ def integration_title(flat: Flattened, ctx: Context) -> str | None:
     return titles.pop() if len(titles) == 1 else None
 
 
+def load_mitre() -> dict:
+    """The bundled MITRE ATT&CK lookup (data/mitre_attack.json): techniques, tactics, version."""
+    return json.loads((files("wazuh_migrate") / "data" / "mitre_attack.json").read_text(encoding="utf-8"))
+
+
 def rule_uuid(source_file: str, rule_id: int) -> str:
     """Deterministic UUID from the source file name (not its folder) and the rule id."""
     return str(uuid.uuid5(NAMESPACE, f"{Path(source_file).name}:{rule_id}"))
@@ -132,7 +139,7 @@ def rule_uuid(source_file: str, rule_id: int) -> str:
 def convert_rule(flat: Flattened, ctx: Context) -> Result:
     """Convert one flattened rule into a Result (with result.sigma set unless not_converted)."""
     rule = flat.rule
-    r = Result(rule)
+    r = Result(rule, flat=flat)
     r.reasons += flat.errors + [u.reason for u in flat.unsupported if u.severity == BLOCKING]
     r.notes += [u.reason for u in flat.unsupported if u.severity != BLOCKING]
     level = ctx.level_map.get(rule.level)
@@ -150,7 +157,7 @@ def convert_rule(flat: Flattened, ctx: Context) -> Result:
         "metadata": {"title": rule.description.strip() or "TODO",
                      "description": f"Converted from Wazuh 4.x rule {rule.id} by wazuh-migrate"},
     }
-    sigma.update(mitre_block(rule, r))
+    sigma.update(mitre_block(rule, r, ctx.mitre))
     sigma["detection"] = detection
     _review_metadata(rule, ctx, r, used_fields, product)
     r.reasons, r.todo, r.notes = (list(dict.fromkeys(x)) for x in (r.reasons, r.todo, r.notes))
@@ -193,18 +200,33 @@ def _review_metadata(rule: Rule, ctx: Context, r: Result, used_fields: set[str],
             r.todo.append("WCS fields not in your fields.csv: " + ", ".join(missing))
 
 
-def mitre_block(rule: Rule, r: Result) -> dict:
-    """The mitre block in the rules-page shape. Names stay empty: we have no offline MITRE data."""
+def mitre_block(rule: Rule, r: Result, mitre: dict | None) -> dict:
+    """The mitre block in the rules-page shape, with names and tactics from the bundled ATT&CK data.
+
+    Tactics are every tactic ATT&CK lists for the rule's techniques. An id that is not in the data
+    (revoked, deprecated or mistyped) keeps the name TODO and becomes a todo.
+    """
     if not rule.mitre_ids:
         return {}
-    subs = sorted({i for i in rule.mitre_ids if "." in i})
-    techniques = sorted({i.split(".")[0] for i in rule.mitre_ids})  # T1059.004 belongs to T1059
-    r.todo.append("mitre: fill tactic ids and every name (4.x only has technique ids: "
-                  + ", ".join(rule.mitre_ids) + ")")
+    known = (mitre or {}).get("techniques", {})
+    tactic_names = (mitre or {}).get("tactics", {})
+    version = f"ATT&CK {mitre['attack_version']}" if mitre else "the bundled ATT&CK data"
+    ids = list(dict.fromkeys(rule.mitre_ids))
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        r.todo.append(f"mitre: not in {version} (revoked, deprecated or mistyped; name written as "
+                      f"TODO): {', '.join(unknown)}")
+    if len(unknown) < len(ids):
+        r.notes.append(f"mitre names and tactics from MITRE {version} (bundled, offline); tactics are "
+                       "every tactic ATT&CK lists for these techniques")
     r.notes.append(MITRE_NOTE)
-    return {"mitre": {"tactic": {"id": [], "name": []},
-                      "technique": {"id": techniques, "name": []},
-                      "subtechnique": {"id": subs, "name": []}}}
+    techniques = sorted({i.split(".")[0] for i in ids})  # T1059.004 belongs to T1059
+    subs = sorted(i for i in ids if "." in i)
+    tactics = sorted({t for i in ids if i in known for t in known[i]["tactics"]})
+    name = lambda i: known[i]["name"] if i in known else "TODO"  # noqa: E731
+    return {"mitre": {"tactic": {"id": tactics, "name": [tactic_names[t] for t in tactics]},
+                      "technique": {"id": techniques, "name": [name(i) for i in techniques]},
+                      "subtechnique": {"id": subs, "name": [name(i) for i in subs]}}}
 
 
 def build_detection(flat: Flattened, ctx: Context, r: Result) -> tuple[dict, set[str]]:

@@ -7,9 +7,10 @@ from typing import Optional
 import typer
 
 from wazuh_migrate.convert import (
-    CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, load_product_map,
-    write_output,
+    CONVERTED, NEEDS_REVIEW, NOT_CONVERTED, Context, convert_rule, load_level_map, load_mitre,
+    load_product_map, write_output,
 )
+from wazuh_migrate.report import load_recommendations, write_html
 from wazuh_migrate.models import BLOCKING, NOTE, ParseIssue, ParseResult, Rule
 from wazuh_migrate.fieldmap import load_field_map, load_wcs_fields, missing_wcs_fields
 from wazuh_migrate.flatten import build_index, flatten_all, flatten_summary, format_flattened
@@ -43,23 +44,28 @@ def convert(
         False, "--auto-product",
         help="Without --product: set logsource.product when every path's decoded_as maps to one "
              "integration title in data/product_map.yaml."),
+    html: bool = typer.Option(
+        False, "--html", help="Also write OUT/report.html: an offline readiness report with advice per rule."),
 ) -> None:
     """Convert the rules in INPUT_FILE to Wazuh 5 YAML. The ruleset is only used for parents."""
     custom, index = _load_with_ruleset(input_file, ruleset)
     try:
         ctx = Context(load_field_map(), load_level_map(level_map), product,
                       load_wcs_fields(wcs_fields) if wcs_fields else None,
-                      load_product_map(), auto_product)
+                      load_product_map(), auto_product, load_mitre())
+        recs = load_recommendations() if html else []
     except ValueError as err:
         typer.echo(f"Error: {err}", err=True)
         raise typer.Exit(1)
     results = [convert_rule(f, ctx) for f in flatten_all(custom.rules, index)]
     write_output(results, out)
+    if html:
+        write_html(results, out, recs, ctx.mitre)
     for r in results:
         typer.echo(f"{r.rule.id}  {r.status}")
     counts = Counter(r.status for r in results)
     typer.echo(", ".join(f"{counts[s]} {s}" for s in (CONVERTED, NEEDS_REVIEW, NOT_CONVERTED))
-               + f"; report: {out / 'report.json'}")
+               + f"; report: {out / ('report.json and report.html' if html else 'report.json')}")
     if custom.errors:
         raise typer.Exit(1)
 

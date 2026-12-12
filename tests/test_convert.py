@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from wazuh_migrate.cli import app
 from wazuh_migrate.convert import (
     CONVERTED, LEVEL0, NEEDS_REVIEW, NOT_CONVERTED, INTEGRATION, Context, convert_rule, integration_title,
-    load_level_map, load_product_map, rule_uuid, sigma_match, write_output,
+    load_level_map, load_mitre, load_product_map, rule_uuid, sigma_match, write_output,
 )
 from wazuh_migrate.fieldmap import load_field_map
 from wazuh_migrate.flatten import build_index, flatten_all
@@ -24,11 +24,11 @@ FIXTURE_RULESET = Path(__file__).parent / "fixtures" / "ruleset_example"
 
 
 def convert(xml: str, product: str | None = "My integration", wcs: set | None = None,
-            product_map: dict | None = None, auto: bool = False) -> dict:
+            product_map: dict | None = None, auto: bool = False, mitre: dict | None = None) -> dict:
     """Parse rules in one group, convert all of them, return {rule id: Result}."""
     rules = parse_rules_text(f'<group name="t">{xml}</group>', "test.xml").rules
     index, _ = build_index(rules, [])
-    ctx = Context(load_field_map(), load_level_map(), product, wcs, product_map, auto)
+    ctx = Context(load_field_map(), load_level_map(), product, wcs, product_map, auto, mitre)
     return {f.rule.id: convert_rule(f, ctx) for f in flatten_all(rules, index)}
 
 
@@ -176,16 +176,51 @@ def test_case_sensitive_regex_with_letters_needs_review():
 
 # --- metadata ---------------------------------------------------------------------------------
 
+# A tiny ATT&CK lookup in the shape of data/mitre_attack.json (names written by us for the test).
+MITRE = {"attack_version": "1.0",
+         "tactics": {"TA0002": "Execution", "TA0011": "Command and Control"},
+         "techniques": {"T1059": {"name": "Interpreter", "tactics": ["TA0002"]},
+                        "T1059.004": {"name": "Unix Shell", "tactics": ["TA0002"], "parent": "T1059"},
+                        "T1105": {"name": "Tool Transfer", "tactics": ["TA0011"]}}}
+
+
+def test_mitre_names_and_tactics_from_attack_data():
+    r = convert('<rule id="1" level="3"><srcip>1.1.1.1</srcip><description>x</description>'
+                '<mitre><id>T1059.004</id><id>T1105</id></mitre></rule>', mitre=MITRE)[1]
+    assert r.sigma["mitre"] == {
+        "tactic": {"id": ["TA0002", "TA0011"], "name": ["Execution", "Command and Control"]},
+        "technique": {"id": ["T1059", "T1105"], "name": ["Interpreter", "Tool Transfer"]},
+        "subtechnique": {"id": ["T1059.004"], "name": ["Unix Shell"]}}
+    assert r.status == CONVERTED, r.todo
+    assert any(n.startswith("mitre names and tactics from MITRE ATT&CK 1.0") for n in r.notes)
+
+
+def test_unknown_mitre_id_stays_a_todo():
+    r = convert('<rule id="1" level="3"><srcip>1.1.1.1</srcip><description>x</description>'
+                '<mitre><id>T1105</id><id>T9999</id></mitre></rule>', mitre=MITRE)[1]
+    assert r.sigma["mitre"]["technique"] == {"id": ["T1105", "T9999"], "name": ["Tool Transfer", "TODO"]}
+    assert r.sigma["mitre"]["tactic"]["id"] == ["TA0011"]
+    assert r.status == NEEDS_REVIEW
+    assert r.todo == ["mitre: not in ATT&CK 1.0 (revoked, deprecated or mistyped; name written as "
+                      "TODO): T9999"]
+
+
+def test_bundled_mitre_data_has_attribution_and_version():
+    m = load_mitre()
+    assert m["attack_version"] and "The MITRE Corporation" in m["attribution"]
+    assert "reproduce MITRE's copyright designation" in m["license"]
+    assert m["techniques"]["T1110.001"]["parent"] == "T1110"
+    assert all(t in m["tactics"] for e in m["techniques"].values() for t in e["tactics"])
+
+
 def test_metadata_mitre_groups_notes():
     r = convert('<rule id="7" level="3"><if_sid>8</if_sid><description>t $(srcip)</description>'
                 '<mitre><id>T1059.004</id><id>T1105</id></mitre><group>pci_dss_10.2.4,custom,</group>'
                 '</rule><rule id="8" level="3"><srcip>1.1.1.1</srcip></rule>')[7]
     assert r.sigma["metadata"] == {"title": "t $(srcip)",
                                    "description": "Converted from Wazuh 4.x rule 7 by wazuh-migrate"}
-    assert r.sigma["mitre"] == {"tactic": {"id": [], "name": []},
-                                "technique": {"id": ["T1059", "T1105"], "name": []},
-                                "subtechnique": {"id": ["T1059.004"], "name": []}}
-    assert any(t.startswith("mitre: fill tactic ids") for t in r.todo)
+    assert r.sigma["mitre"]["technique"] == {"id": ["T1059", "T1105"], "name": ["TODO", "TODO"]}
+    assert any(t.startswith("mitre: not in the bundled ATT&CK data") for t in r.todo)
     assert any(t.startswith("metadata.title: replace each $(field)") for t in r.todo)
     assert any(t.endswith("pci_dss_10.2.4") for t in r.todo)
     assert any(n == "4.x groups not converted: t, custom" for n in r.notes)

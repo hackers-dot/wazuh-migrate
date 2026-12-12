@@ -1,0 +1,280 @@
+# What to do about each blocking reason and todo that `convert` can write into report.json.
+#
+# Each entry:
+#   id           short name, used in the HTML report's work estimate
+#   kind         blocking (the rule is not_converted) or todo (the rule is needs_review)
+#   match        Python regex, searched in the reason text after the "[rule id] <tag> 'value': " label
+#                and any "ancestor N: " prefix are removed. The FIRST matching entry wins.
+#   explanation  one line, plain words
+#   action       what to do for Wazuh 5
+#   doc          official page from docs/wazuh5-format-notes.md, or null
+#   live_check   true if only a running Wazuh 5 (Log test, detectors) can confirm the fix
+#   evidence     "documented" if the notes back the action with an official source,
+#                "needs verification" otherwise
+#
+# tests/test_recommendations.py checks that every reason the converter emits matches one entry.
+
+# --- blocking --------------------------------------------------------------------------------
+
+- id: level0_grouping
+  kind: blocking
+  match: '^level 0 grouping rule'
+  explanation: A level 0 rule only groups events for its child rules; it never alerts.
+  action: Nothing to do. Its conditions are already copied into every child rule, because Wazuh 5 has no if_sid.
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html
+  live_check: false
+  evidence: documented
+
+- id: level_unmapped
+  kind: blocking
+  match: 'has no Wazuh 5 level in the level map'
+  explanation: Your level map gives no Wazuh 5 level for this 4.x level.
+  action: Add the level to your --level-map file (levels 1-3 informational, 4-6 low, 7-9 medium, 10-13 high, 14-16 critical in the official table).
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
+  live_check: false
+  evidence: documented
+
+- id: correlation
+  kind: blocking
+  match: '^frequency/timeframe|correlation with earlier events|correlation field not supported'
+  explanation: The rule counts or links several events (frequency, if_matched_sid, same_*); Wazuh 5 rules look at one event at a time.
+  action: Keep a rule for the single event, then create an Alerting monitor (for example a per bucket monitor on wazuh-findings-v5-*) that counts its findings over the time window.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/detection-workflow.html
+  live_check: true
+  evidence: documented
+
+- id: free_text
+  kind: blocking
+  match: '^free-text <(match|regex)>'
+  explanation: The rule (or a parent) searches the raw log line, and Wazuh 5 does not index the raw log (event.original).
+  action: Rewrite the condition on decoded WCS fields (message is set by some decoders only). Check which fields the Wazuh 5 decoder writes with Log test.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  live_check: true
+  evidence: documented
+
+- id: windows_header
+  kind: blocking
+  match: "no WCS field for 4.x field 'win\\.system\\.(providerName|channel|severityValue)'"
+  explanation: The default Windows parent rules check the event provider, channel or severity, and no official page shows the Wazuh 5 field for them.
+  action: Likely replaced by wazuh.integration.name windows (all Windows channels use one integration) plus event.code for the event ID, but this must be verified with Log test on a real Windows event.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/capabilities/log-data-collection/log-data-analysis.html
+  live_check: true
+  evidence: needs verification
+
+- id: unmapped_field
+  kind: blocking
+  match: '^no WCS field for 4\.x field'
+  explanation: This 4.x decoded field has no known Wazuh 5 (WCS) field yet.
+  action: Find the WCS field the Wazuh 5 decoder writes for this value (Log test output, or the WCS field reference), then add it to data/field_map.yaml with its source.
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
+  live_check: true
+  evidence: needs verification
+
+- id: cdb_list
+  kind: blocking
+  match: 'CDB list lookup'
+  explanation: The rule looks up a value in a 4.x CDB list file.
+  action: Wazuh 5 content includes KVDBs, which may replace CDB lists, but no page shows how a rule uses one. Needs verification on a Wazuh 5 install.
+  doc: https://documentation.wazuh.com/5.0-rc/wazuh-cti/how-it-works.html
+  live_check: true
+  evidence: needs verification
+
+- id: first_time_seen
+  kind: blocking
+  match: 'first-time-seen detection'
+  explanation: The rule alerts the first time a value is seen (if_fts); that needs memory across events.
+  action: No documented Wazuh 5 equivalent. Needs verification (an Alerting monitor may be able to do it).
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/detection-workflow.html
+  live_check: true
+  evidence: needs verification
+
+- id: if_group_parent
+  kind: blocking
+  match: '^if_group parent not supported yet'
+  explanation: The rule (or a parent) depends on any rule of a group; wazuh-migrate cannot copy those conditions in yet.
+  action: Wazuh 5 has no parent rules, so the rule must carry the needed conditions itself. Rewrite it with if_sid of the right parent, or write the conditions by hand.
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html
+  live_check: false
+  evidence: documented
+
+- id: ruleset_structure
+  kind: blocking
+  match: '^if_sid cycle|^rule \d+: parent \d+ not found|if_sid paths: only the first'
+  explanation: The parent chain is broken (missing parent, a loop, or too many paths).
+  action: Check that --ruleset points to the rules folder your 4.x manager really uses, and fix the if_sid list.
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+  live_check: false
+  evidence: documented
+
+- id: pattern_rejected_by_4x
+  kind: blocking
+  match: 'Wazuh 4\.14\.11 rejects the rule'
+  explanation: This pattern is a syntax error in Wazuh 4.x itself, so the 4.x rule never loaded.
+  action: Fix or drop the rule; it has never worked. Write the intended logic as a Wazuh 5 regex (re modifier).
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/regex.html
+  live_check: false
+  evidence: documented
+
+- id: pattern_unverified
+  kind: blocking
+  match: 'verify with wazuh-logtest|OS_Regex differs from PCRE|lone backslash|without .\(.|without .\).|Python re cannot compile|empty pattern or alternative|not a plain IP address'
+  explanation: The 4.x pattern uses syntax whose exact 4.x behaviour could not be translated safely.
+  action: Rewrite the value as a PCRE regex by hand, compare it with wazuh-logtest on 4.x, then test the Wazuh 5 rule with Log test.
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/regex.html
+  live_check: true
+  evidence: needs verification
+
+- id: value_whitespace
+  kind: blocking
+  match: 'at the edge of the value'
+  explanation: The value starts or ends with a space, tab or newline, and how 4.x treats that here is not verified.
+  action: Check the 4.x behaviour with wazuh-logtest and remove the whitespace if it was a typo.
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+  live_check: false
+  evidence: needs verification
+
+- id: undefined_variable
+  kind: blocking
+  match: 'undefined variable \$'
+  explanation: The rule uses a $VARIABLE that no <var> defines.
+  action: Define the variable in the rules file (or write the value directly), then convert again.
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+  live_check: false
+  evidence: documented
+
+- id: empty_path
+  kind: blocking
+  match: '^path \d+: no condition left'
+  explanation: After removing what Wazuh 5 cannot express, nothing is left to match for this path (common for frequency rules and rules that only checked the decoder).
+  action: Fix the other reasons of this rule first; if it only selected a decoder, add a condition on a decoded field.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: true
+  evidence: needs verification
+
+- id: unhandled_construct
+  kind: blocking
+  match: 'not handled yet|not converted yet|^stray text'
+  explanation: wazuh-migrate does not handle this 4.x tag, attribute or option yet.
+  action: Convert this part by hand and test the result with Log test.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: true
+  evidence: needs verification
+
+# --- todo (needs_review) ------------------------------------------------------------------------
+
+- id: set_product
+  kind: todo
+  match: '^logsource\.product: set it'
+  explanation: The rule must be stored in a Wazuh 5 integration, and wazuh-migrate does not know which one.
+  action: Create a custom integration (official examples use the title of the source integration, such as system-auth) and pass its title with --product.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: true
+  evidence: documented
+
+- id: decoder_unknown
+  kind: todo
+  match: 'no official Wazuh 5 integration title is known for it'
+  explanation: The 4.x decoder or category this rule depends on has no known Wazuh 5 integration.
+  action: Find the Wazuh 5 integration that decodes these events (Log test shows wazuh.integration.name) and add wazuh.integration.name to the detection.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/detectors.html
+  live_check: true
+  evidence: needs verification
+
+- id: decoder_wider
+  kind: todo
+  match: "these events come from the standard '"
+  explanation: Some paths of this rule have a known integration and some do not, so wazuh.integration.name was not added.
+  action: Check the detection is specific enough, or split the rule per integration and add wazuh.integration.name to each.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/wcs-field-reference/findings-fields.html
+  live_check: true
+  evidence: documented
+
+- id: decoder_only
+  kind: todo
+  match: 'only decoded_as selected these events'
+  explanation: The path only said "events of this decoder", so it now matches every event of the whole integration.
+  action: Add a condition on a decoded field so the rule does not alert on every event.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: true
+  evidence: needs verification
+
+- id: integration_unknown
+  kind: todo
+  match: 'no official Wazuh 5 integration is known for this 4\.x integration value'
+  explanation: The 4.x integration (for example virustotal) has no known Wazuh 5 integration name.
+  action: Look up the integration name in your Wazuh 5 Integrations list and add wazuh.integration.name to the detection.
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/wazuh-dashboard.html#update-the-field-references
+  live_check: true
+  evidence: needs verification
+
+- id: ambiguous_field
+  kind: todo
+  match: 'has several WCS candidates'
+  explanation: The 4.x field could be one of several WCS fields; the first one was written.
+  action: Check with Log test which field the Wazuh 5 decoder fills, and keep that one.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/how-wazuh-uses-wcs-fields.html
+  live_check: true
+  evidence: needs verification
+
+- id: case_sensitivity
+  kind: todo
+  match: 'case-sensitive regex with letters'
+  explanation: The docs do not say whether a Wazuh 5 re match is case-sensitive.
+  action: Test the rule with Log test using upper and lower case values.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: true
+  evidence: needs verification
+
+- id: negate_missing_field
+  kind: todo
+  match: 'negate on a missing field'
+  explanation: A negated condition was given an "exists" check; this was only verified for <field> in 4.x.
+  action: Check with wazuh-logtest how 4.x treats a missing value for this tag, then keep or remove the exists check.
+  doc: https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+  live_check: false
+  evidence: needs verification
+
+- id: wcs_field_missing
+  kind: todo
+  match: '^WCS fields not in your fields\.csv'
+  explanation: A WCS field in the output is not in the fields.csv you gave.
+  action: Pick a field that exists in your WCS version, or update data/field_map.yaml.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-common-schema/wcs-field-reference.html
+  live_check: false
+  evidence: documented
+
+- id: mitre_unknown
+  kind: todo
+  match: '^mitre:'
+  explanation: A MITRE technique id is not in the bundled ATT&CK data (revoked, deprecated or mistyped).
+  action: Replace it with the current ATT&CK technique id and fill its name and tactic.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: false
+  evidence: documented
+
+- id: compliance
+  kind: todo
+  match: '^compliance groups not converted'
+  explanation: 4.x compliance groups use old numbering (for example PCI DSS v3.2.1), and no official mapping to Wazuh 5 exists.
+  action: Fill the compliance block (pci_dss, gdpr, hipaa, nist_800_53, tsc ...) by hand with the requirement ids you report on.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: false
+  evidence: documented
+
+- id: title
+  kind: todo
+  match: '^metadata\.title:'
+  explanation: The title is missing, or uses 4.x $(field) references.
+  action: Write a title; replace each $(field) with a {{ <WCS field> }} placeholder.
+  doc: https://documentation.wazuh.com/5.0-rc/migration-to-5x/transition-plan.html
+  live_check: false
+  evidence: documented
+
+- id: noalert
+  kind: todo
+  match: '^4\.x noalert'
+  explanation: The 4.x rule matched without alerting (noalert).
+  action: Decide whether Wazuh 5 should create a finding for it; enabled false means the rule is not evaluated at all.
+  doc: https://documentation.wazuh.com/5.0-rc/user-manual/data-analysis/rules.html
+  live_check: false
+  evidence: needs verification

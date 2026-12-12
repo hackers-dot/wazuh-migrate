@@ -25,10 +25,9 @@
     "reasons": [
       "[100101] <match> 'nc -e /bin/sh': free-text <match> on the raw log: Wazuh 5 does not index event.original, so it cannot be searched (notes section 5)"
     ],
-    "todo": [
-      "mitre: fill tactic ids and every name (4.x only has technique ids: T1059.004)"
-    ],
+    "todo": [],
     "notes": [
+      "mitre names and tactics from MITRE ATT&CK 20.1 (bundled, offline); tactics are every tactic ATT&CK lists for these techniques",
       "mitre: the rules page uses tactic/technique/subtechnique objects with id and name arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed the rules page",
       "4.x groups not converted: example, ssh, reverse_shell, attack",
       "id: the rules page says id is required (Wazuh replaces it); the API create schema has no id (notes section 1, discrepancies). Followed the rules page",
@@ -125,16 +124,15 @@
   {
     "rule_id": 100107,
     "source_file": "example_rules.xml",
-    "status": "needs_review",
+    "status": "converted",
     "yaml": "rule_100107.yml",
     "reasons": [],
-    "todo": [
-      "mitre: fill tactic ids and every name (4.x only has technique ids: T1105)"
-    ],
+    "todo": [],
     "notes": [
       "field win.eventdata.image -> process.executable: candidate mapping (WCS field for the absolute path of the process executable. Official examples only show it for the Defender Process Name field, not for Sysmon Image.); verify with Log test (notes section 4)",
       "field win.eventdata.commandLine -> process.command_line: candidate mapping (WCS field for the full command line that started the process.); verify with Log test (notes section 4)",
       "field win.eventdata.parentImage -> process.parent.executable: candidate mapping (WCS field for the absolute path of the parent process executable.); verify with Log test (notes section 4)",
+      "mitre names and tactics from MITRE ATT&CK 20.1 (bundled, offline); tactics are every tactic ATT&CK lists for these techniques",
       "mitre: the rules page uses tactic/technique/subtechnique objects with id and name arrays; the API schema uses a plain array (notes section 1, discrepancies). Followed the rules page",
       "4.x groups not converted: example, ssh",
       "one event may now create two findings: Wazuh 5 has no if_sid and 'an event produces a finding for every rule it matches' (migration page); former parents: 100106",

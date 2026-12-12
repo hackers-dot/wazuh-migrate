@@ -15,7 +15,7 @@ dependencies = ["typer", "pyyaml"]
 dev = ["pytest"]
 
 [tool.setuptools.package-data]
-wazuh_migrate = ["data/*.yaml"]
+wazuh_migrate = ["data/*.yaml", "data/*.json"]
 
 [project.scripts]
 wazuh-migrate = "wazuh_migrate.cli:app"

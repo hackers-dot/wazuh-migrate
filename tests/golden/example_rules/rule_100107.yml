@@ -8,12 +8,15 @@ metadata:
   description: Converted from Wazuh 4.x rule 100107 by wazuh-migrate
 mitre:
   tactic:
-    id: []
-    name: []
+    id:
+    - TA0011
+    name:
+    - Command and Control
   technique:
     id:
     - T1105
-    name: []
+    name:
+    - Ingress Tool Transfer
   subtechnique:
     id: []
     name: []
